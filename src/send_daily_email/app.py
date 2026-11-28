@@ -14,6 +14,7 @@ import progress_service
 import streak_service
 import public_profile_service
 import email_v2
+import example_sentences
 from email_message import send_html_email
 
 # region_name specified in order to mock in unit tests
@@ -176,7 +177,8 @@ def get_weekly_ranks():
     return {e['handle']: e['rank'] for e in entries}
 
 def pick_word(subscription, todays_words):
-    """Today's word for a subscription and its example-sentence link, or None."""
+    """Today's word for a subscription and its first example sentence (or
+    None when we have none), or None when there is no word."""
     todays_list_words = todays_words.get(subscription.list_id) or []
     if len(todays_list_words) == 0:
         print(f"No word set today for list {subscription.list_id}, skipping.")
@@ -184,12 +186,8 @@ def pick_word(subscription, todays_words):
     word = todays_list_words[0].get('word')
     if word is None:
         return None
-    selected = word["simplified"] if subscription.character_set == "simplified" else word["traditional"]
-    if subscription.list_name in ['HSK Level 1', 'HSK Level 2', 'HSK Level 3']:
-        example_link = "https://www.yellowbridge.com/chinese/sentsearch.php?word=" + selected
-    else:
-        example_link = "https://fanyi.baidu.com/#zh/en/" + selected
-    return word, example_link
+    examples = example_sentences.examples_for(word, subscription.character_set == 'traditional')
+    return word, (examples[0] if examples else None)
 
 def assemble_v2_content(user, todays_words, announcement, ranks):
     site = os.environ['URL']

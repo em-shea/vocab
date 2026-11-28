@@ -59,7 +59,7 @@ def _user(alias='小陈', subs=None):
 def samples(site, announcement=ANNOUNCEMENT):
     """{name: html} for each case worth checking."""
     def card(sub, word):
-        return email_v2.word_card(site, sub, word, 'https://example.org/examples')
+        return email_v2.word_card(site, sub, word, {'zh': '我们要爱护环境。', 'pinyin': 'Wǒmen yào àihù huánjìng.', 'en': 'We should take care of the environment.'})
 
     def build(user, cards, **kw):
         return email_v2.build(site, TODAY, user, cards, site + '/unsub?email=sample%40example.com',

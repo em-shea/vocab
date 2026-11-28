@@ -175,7 +175,8 @@ def streak_and_profile(site, user, streak, rank, badges):
 </td></tr>'''
 
 
-def word_card(site, subscription, word, example_link):
+def word_card(site, subscription, word, example=None):
+    """One subscribed list's word. `example` is {'zh', 'pinyin', 'en'} or None."""
     traditional = subscription.character_set != 'simplified'
     hanzi = word['traditional'] if traditional else word['simplified']
     set_mark = '繁' if traditional else '简'
@@ -195,10 +196,25 @@ def word_card(site, subscription, word, example_link):
       <p style="margin: 4px 0 0; font-family: {SANS}; font-size: 20px; color: {RED};">{esc(word['pinyin'])}</p>
       <p style="margin: 4px 0 0; font-family: {SANS}; font-size: 16px; color: {BODY};">{esc(word['definition'])}</p>
       <p style="margin: 14px 0 0;">{buttons}</p>
-      <p style="margin: 6px 0 0;"><a href="{esc(example_link)}"{_link_tag('examples')} style="font-family: {SANS}; font-size: 13px; color: {RED};">Example sentences</a></p>
+      {_example(example, traditional)}
     </td>
   </tr></table>
 </td></tr>'''
+
+
+def _example(example, traditional):
+    # Our own example sentence in place of the YellowBridge / Baidu link
+    # (Emily, 2026-11-28): Chinese, pinyin, English, under a thin rule.
+    if not example:
+        return ''
+    return f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 16px;"><tr>
+        <td style="border-top: 1px solid {MUTED}; padding-top: 12px; text-align: center;">
+          <p style="margin: 0; font-family: {SANS}; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: {MUTED};">Example</p>
+          <p style="margin: 6px 0 0; font-family: {HANZI_TC if traditional else HANZI}; font-size: 20px; line-height: 1.4; color: {INK};">{esc(example['zh'])}</p>
+          <p style="margin: 2px 0 0; font-family: {SANS}; font-size: 14px; color: {RED};">{esc(example['pinyin'])}</p>
+          <p style="margin: 2px 0 0; font-family: {SANS}; font-size: 14px; color: {BODY};">{esc(example['en'])}</p>
+        </td>
+      </tr></table>'''
 
 
 def footer(site, unsubscribe_link):

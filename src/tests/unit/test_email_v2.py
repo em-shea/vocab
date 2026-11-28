@@ -35,15 +35,15 @@ def test_tag_adds_campaign_and_keeps_query():
 
 
 def test_word_card_escapes_and_links():
-    card = email_v2.word_card(SITE, _sub(), WORD, 'https://example.org/x')
+    card = email_v2.word_card(SITE, _sub(), WORD, None)
     assert '爱护' in card and '&lt;to take care of&gt;' in card
     assert '/quiz?list_id=' in card and 'from=email' in card
-    trad = email_v2.word_card(SITE, _sub('traditional'), WORD, 'https://example.org/x')
+    trad = email_v2.word_card(SITE, _sub('traditional'), WORD, None)
     assert '愛護' in trad and '繁' in trad
 
 
 def test_full_email_with_everything():
-    card = email_v2.word_card(SITE, _sub(), WORD, 'https://example.org/x')
+    card = email_v2.word_card(SITE, _sub(), WORD, None)
     html = email_v2.build(SITE, TODAY, _user(), [card], SITE + '/unsub?x=1',
                           announcement={'title': 'Help shape the new Haohaotiantian', 'message': 'Lots more planned.',
                                         'button_text': 'Become a founding tester', 'button_url': '/founding-testers',
@@ -60,7 +60,7 @@ def test_full_email_with_everything():
 
 
 def test_no_streak_card_without_practice_and_join_prompt_without_rank():
-    card = email_v2.word_card(SITE, _sub(), WORD, '#')
+    card = email_v2.word_card(SITE, _sub(), WORD, None)
     plain = email_v2.build(SITE, TODAY, _user(), [card], '#')
     assert 'streak' not in plain and 'Your profile' in plain  # footer link only
     joined = email_v2.build(SITE, TODAY, _user(), [card], '#', streak=STREAK, rank=None, badges=['new_user'])
@@ -111,3 +111,19 @@ def test_buffer_day_stamp_looks_like_a_practiced_day():
     done = email_v2._stamp({'date': '2026-11-25', 'status': 'done'})
     saved = email_v2._stamp({'date': '2026-11-25', 'status': 'saved'})
     assert saved == done
+
+
+def test_word_card_shows_an_example_sentence():
+    ex = {'zh': '请爱护<书>。', 'pinyin': 'Qǐng àihù shū.', 'en': 'Take care of the book.'}
+    card = email_v2.word_card(SITE, _sub(), WORD, ex)
+    assert '请爱护&lt;书&gt;。' in card and 'Qǐng àihù shū.' in card and 'Take care of the book.' in card
+    assert 'yellowbridge' not in card and 'baidu' not in card
+    assert 'Example' not in email_v2.word_card(SITE, _sub(), WORD, None)
+
+
+def test_examples_lookup(tmp_path, monkeypatch):
+    import example_sentences
+    monkeypatch.setattr(example_sentences, '_data', {'爱护|ài hù': [['爱护环境。', '愛護環境。', 'Àihù huánjìng.', 'Protect the environment.']]})
+    assert example_sentences.examples_for({'simplified': '爱护', 'pinyin': 'Ài  Hù'})[0]['zh'] == '爱护环境。'
+    assert example_sentences.examples_for({'simplified': '爱护', 'pinyin': 'ài hù'}, traditional=True)[0]['zh'] == '愛護環境。'
+    assert example_sentences.examples_for({'simplified': '朋友', 'pinyin': 'péng you'}) == []
