@@ -6,8 +6,11 @@ Basic rules before heroes launch (Emily, 2026-11-24):
   rest of the backend uses.
 - Each extra thing done on a day, beyond the first, banks one buffer day, up
   to BUFFER_MAX.
-- A missed day spends one buffer day and the streak carries on (the missed day
-  doesn't add to it). A missed day with no buffer ends the streak.
+- A missed day spends one buffer day and the streak carries on. The saved day
+  counts towards the streak, so the number matches the unbroken run of red
+  seals in the email and on the site (Emily, 2026-11-29; until then saved days
+  kept the streak alive without adding to it). A missed day with no buffer ends
+  the streak.
 - Today with nothing done yet is still open, so it doesn't break the streak.
 """
 from collections import Counter
@@ -62,6 +65,7 @@ def get_streak(items, today=None):
                 status[key] = 'open'
             elif current and buffer:
                 buffer -= 1
+                current += 1
                 status[key] = 'saved'
             else:
                 current = buffer = 0

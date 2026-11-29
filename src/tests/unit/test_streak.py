@@ -36,7 +36,7 @@ def test_a_missed_day_without_buffer_ends_it():
 def test_extra_actions_bank_buffer_that_covers_a_missed_day():
     items = quiz('2026-11-21', 3) + quiz('2026-11-23')  # 2 extra on the 21st, miss the 22nd
     s = get_streak(items, TODAY)
-    assert s['current'] == 2  # the saved day keeps the streak but doesn't add to it
+    assert s['current'] == 3  # the saved day keeps the streak and counts towards it
     assert s['buffer'] == 1
     assert [d['status'] for d in s['recent'][-4:]] == ['done', 'saved', 'done', 'open']
 

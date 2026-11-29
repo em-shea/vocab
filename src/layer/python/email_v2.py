@@ -69,15 +69,17 @@ def _button(href, text, bg=INK, fg=PAPER, border=None, link=None):
 
 
 def header(site, today):
-    day = today.strftime('%A, %B ') + str(today.day)
+    # Short date, and every cell nowrap: on a phone the long date squeezed the
+    # name under the logo (Emily, 2026-11-29).
+    day = today.strftime('%a, %b ') + str(today.day)
     return f'''
-<tr><td style="background: {INK}; padding: 16px 24px;">
+<tr><td class="ink" style="background: {INK}; padding: 16px 24px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td style="vertical-align: middle;">
-      <a href="{esc(tag(site + '/'))}"{_link_tag('logo')} style="text-decoration: none;"><img src="{site}/email/logo.png" width="40" height="40" alt="好" style="display: inline-block; vertical-align: middle; border: 0;"></a>
-      <span style="font-family: {SANS}; font-size: 18px; font-weight: bold; color: {PAPER}; vertical-align: middle; padding-left: 8px;">Haohaotiantian</span>
+    <td width="40" style="vertical-align: middle; white-space: nowrap;">
+      <a href="{esc(tag(site + '/'))}"{_link_tag('logo')} style="text-decoration: none;"><img src="{site}/email/logo.png" width="40" height="40" alt="好" style="display: block; border: 0;"></a>
     </td>
-    <td align="right" style="vertical-align: middle; font-family: {SANS}; font-size: 14px; color: #C9CBD6;">{esc(day)}</td>
+    <td style="vertical-align: middle; white-space: nowrap; padding-left: 10px; font-family: {SANS}; font-size: 18px; font-weight: bold; color: {PAPER};">Haohaotiantian</td>
+    <td align="right" style="vertical-align: middle; white-space: nowrap; font-family: {SANS}; font-size: 13px; color: #C9CBD6;">{esc(day)}</td>
   </tr></table>
 </td></tr>'''
 
@@ -127,8 +129,8 @@ def _stamp(day):
             f'text-align: center; font-family: {SANS}; font-size: 12px; font-weight: bold; {style}">{letter}</div></td>')
 
 
-def streak_and_profile(site, user, streak, rank, badges):
-    """Two cards side by side. Left out entirely for someone with no practice yet."""
+def streak_card(site, streak, rank):
+    """Left out entirely for someone with no practice yet."""
     if not streak or not streak.get('best'):
         return ''
     current = streak['current']
@@ -144,20 +146,10 @@ def streak_and_profile(site, user, streak, rank, badges):
     if streak.get('buffer'):
         best_line += f' · {streak["buffer"]} buffer {"day" if streak["buffer"] == 1 else "days"}'
 
-    name = user.user_alias if user.user_alias not in (None, '', 'Not set') else None
-    avatar = f'<img src="{site}/email/avatar.png" width="40" height="40" alt="" style="display: inline-block; vertical-align: middle; border: 0;">'
-    name_html = (f'<span style="font-family: {HANZI}; font-size: 20px; color: {INK}; vertical-align: middle; padding-left: 8px;">{esc(name)}</span>'
-                 if name else '')
-    badge_imgs = ''.join(
-        f'<img src="{site}/email/badges/{b}.jpg" width="24" height="24" alt="{esc(BADGE_NAMES[b])}" title="{esc(BADGE_NAMES[b])}" '
-        f'style="display: inline-block; border: 1px solid {INK}; margin: 0 2px;">'
-        for b in rarest_badges(badges))
-    badge_row = f'<p style="margin: 8px 0 0;">{badge_imgs}</p>' if badge_imgs else ''
-
     return f'''
 <tr><td style="padding: 24px 24px 0;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td class="col" style="background: {INK}; border: 2px solid {INK}; padding: 20px; vertical-align: top;">
+    <td class="ink" style="background: {INK}; padding: 20px; vertical-align: top;">
       <p style="margin: 0 0 12px; font-family: {SANS}; font-size: 22px; font-weight: bold; color: {PAPER};">{current}-day streak</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>{stamps}</tr></table>
       <p style="margin: 12px 0 0; font-family: {SANS}; font-size: 14px; color: #C9CBD6;">{esc(best_line)}</p>
@@ -165,8 +157,26 @@ def streak_and_profile(site, user, streak, rank, badges):
         <td style="padding-top: 10px; font-family: {SANS}; font-size: 14px; color: {PAPER};">{rank_line}</td>
       </tr></table>
     </td>
-    <td class="gap" width="16" style="font-size: 0;">&nbsp;</td>
-    <td class="col col-profile" width="150" align="center" style="background: {WHITE}; border: 2px solid {INK}; padding: 20px 12px; vertical-align: middle;">
+  </tr></table>
+</td></tr>'''
+
+
+def profile_card(site, user, badges):
+    """Avatar, name, rarest badges and a link to the profile: last, above the
+    footer (Emily, 2026-11-29)."""
+    name = user.user_alias if user.user_alias not in (None, '', 'Not set') else None
+    avatar = f'<img src="{site}/email/avatar.png" width="40" height="40" alt="" style="display: inline-block; vertical-align: middle; border: 0;">'
+    name_html = (f'<span class="ink-text" style="font-family: {HANZI}; font-size: 20px; color: {INK}; vertical-align: middle; padding-left: 8px;">{esc(name)}</span>'
+                 if name else '')
+    badge_imgs = ''.join(
+        f'<img src="{site}/email/badges/{b}.jpg" width="24" height="24" alt="{esc(BADGE_NAMES[b])}" title="{esc(BADGE_NAMES[b])}" '
+        f'style="display: inline-block; margin: 0 2px;">'
+        for b in rarest_badges(badges))
+    badge_row = f'<p style="margin: 8px 0 0;">{badge_imgs}</p>' if badge_imgs else ''
+    return f'''
+<tr><td style="padding: 24px 24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="card" align="center" style="background: {WHITE}; border: 2px solid {INK}; padding: 20px;">
       <p style="margin: 0;">{avatar}{name_html}</p>
       {badge_row}
       <p style="margin: 12px 0 0;">{_button(tag(site + '/profile'), 'Your profile', link='profile_card')}</p>
@@ -180,22 +190,18 @@ def word_card(site, subscription, word, example=None):
     traditional = subscription.character_set != 'simplified'
     hanzi = word['traditional'] if traditional else word['simplified']
     set_mark = '繁' if traditional else '简'
-    list_qs = f'list_id={urllib.parse.quote(subscription.list_id)}&char={subscription.character_set}'
-    quiz = tag(f'{site}/quiz?{list_qs}&date_range=30&ques=10')
-    buttons = ' '.join([
-        _button(quiz, 'Take quiz', link='quiz'),
-        _button(tag(site + '/sentences'), 'Write a sentence', link='sentence'),
-        _button(tag(site + '/write'), 'Stroke order', link='stroke_order'),
-    ])
+    # One button to today's word card on the profile, in place of quiz /
+    # sentence / stroke order (Emily, 2026-11-29).
+    button = _button(tag(site + '/profile#today'), 'Practice', link='practice')
     return f'''
 <tr><td style="padding: 24px 24px 0;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td align="center" style="background: {WHITE}; border: 2px solid {INK}; padding: 24px;">
-      <p style="margin: 0; font-family: {SANS}; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: {MUTED};">{esc(subscription.list_name)} · {set_mark}</p>
-      <p style="margin: 6px 0 0; font-family: {HANZI_TC if traditional else HANZI}; font-size: 56px; line-height: 1.2; color: {INK};">{esc(hanzi)}</p>
+    <td class="card" align="center" style="background: {WHITE}; border: 2px solid {INK}; padding: 24px;">
+      <p class="muted-text" style="margin: 0; font-family: {SANS}; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: {MUTED};">{esc(subscription.list_name)} · {set_mark}</p>
+      <p class="ink-text" style="margin: 6px 0 0; font-family: {HANZI_TC if traditional else HANZI}; font-size: 56px; line-height: 1.2; color: {INK};">{esc(hanzi)}</p>
       <p style="margin: 4px 0 0; font-family: {SANS}; font-size: 20px; color: {RED};">{esc(word['pinyin'])}</p>
-      <p style="margin: 4px 0 0; font-family: {SANS}; font-size: 16px; color: {BODY};">{esc(word['definition'])}</p>
-      <p style="margin: 14px 0 0;">{buttons}</p>
+      <p class="ink-text" style="margin: 4px 0 0; font-family: {SANS}; font-size: 16px; color: {BODY};">{esc(word['definition'])}</p>
+      <p style="margin: 14px 0 0;">{button}</p>
       {_example(example, traditional)}
     </td>
   </tr></table>
@@ -209,10 +215,10 @@ def _example(example, traditional):
         return ''
     return f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 16px;"><tr>
         <td style="border-top: 1px solid {MUTED}; padding-top: 12px; text-align: center;">
-          <p style="margin: 0; font-family: {SANS}; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: {MUTED};">Example</p>
-          <p style="margin: 6px 0 0; font-family: {HANZI_TC if traditional else HANZI}; font-size: 20px; line-height: 1.4; color: {INK};">{esc(example['zh'])}</p>
+          <p class="muted-text" style="margin: 0; font-family: {SANS}; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: {MUTED};">Example</p>
+          <p class="ink-text" style="margin: 6px 0 0; font-family: {HANZI_TC if traditional else HANZI}; font-size: 20px; line-height: 1.4; color: {INK};">{esc(example['zh'])}</p>
           <p style="margin: 2px 0 0; font-family: {SANS}; font-size: 14px; color: {RED};">{esc(example['pinyin'])}</p>
-          <p style="margin: 2px 0 0; font-family: {SANS}; font-size: 14px; color: {BODY};">{esc(example['en'])}</p>
+          <p class="ink-text" style="margin: 2px 0 0; font-family: {SANS}; font-size: 14px; color: {BODY};">{esc(example['en'])}</p>
         </td>
       </tr></table>'''
 
@@ -222,7 +228,7 @@ def footer(site, unsubscribe_link):
 <tr><td style="padding: 28px 24px 0;">
   <img src="{site}/email/print-strip.jpg" width="548" alt="" style="display: block; width: 100%; max-width: 548px; height: auto; border: 2px solid {INK};">
 </td></tr>
-<tr><td align="center" style="padding: 20px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
+<tr><td class="muted-text" align="center" style="padding: 20px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
   <p style="margin: 0;">A Chinese vocabulary word a day from <a href="{esc(tag(site + '/'))}"{_link_tag('footer_site')} style="color: {RED};">haohaotiantian.com</a></p>
   <p style="margin: 0;"><a href="{esc(tag(site + '/profile'))}"{_link_tag('footer_profile')} style="color: {RED};">Your profile</a> · <a href="{esc(tag(site + '/manage-lists'))}"{_link_tag('manage_lists')} style="color: {RED};">Manage your lists</a> · <a ses:no-track href="{esc(unsubscribe_link)}" style="color: {RED};">Unsubscribe</a></p>
 </td></tr>'''
@@ -230,29 +236,45 @@ def footer(site, unsubscribe_link):
 
 def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
           streak=None, rank=None, badges=None):
-    """The whole email. word_cards: the HTML of each word_card(), in order."""
+    """The whole email. word_cards: the HTML of each word_card(), in order.
+
+    Dark mode (Emily, 2026-11-29): clients that honour prefers-color-scheme or
+    [data-ogsc] (Apple Mail, iOS Mail, Outlook) get our own dark theme: deep ink
+    page, ink cards with a soft rule, streak card a shade lighter. Gmail on
+    Android ignores both and inverts colours itself; for it, the streak card
+    and badges no longer carry borders that it turned grey."""
     if not word_cards:
         return None
     body = ''.join([
         header(site, today),
         announcement_card(site, announcement),
-        streak_and_profile(site, user, streak, rank, badges),
+        streak_card(site, streak, rank),
         ''.join(word_cards),
+        profile_card(site, user, badges),
         footer(site, unsubscribe_link),
     ])
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <title>Today's word</title>
 <style>
-@media (max-width: 520px) {{
-  .col {{ display: block !important; width: auto !important; }}
-  .gap {{ display: none !important; }}
-  .col-profile {{ margin-top: 16px !important; }}
+:root {{ color-scheme: light dark; supported-color-schemes: light dark; }}
+@media (prefers-color-scheme: dark) {{
+  .page {{ background: #0F1226 !important; }}
+  .card {{ background: {INK} !important; border-color: #4A5070 !important; }}
+  .ink-text {{ color: {PAPER} !important; }}
+  .muted-text {{ color: #A3A7BC !important; }}
+  .card a {{ background: {PAPER} !important; color: {INK} !important; }}
+  .ink {{ background: #262D55 !important; }}
 }}
+[data-ogsc] .page {{ background: #0F1226 !important; }}
+[data-ogsc] .card {{ background: {INK} !important; border-color: #4A5070 !important; }}
+[data-ogsc] .ink-text {{ color: {PAPER} !important; }}
+[data-ogsc] .muted-text {{ color: #A3A7BC !important; }}
 </style></head>
-<body style="margin: 0; padding: 0; background: {PAPER};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: {PAPER};"><tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; background: {PAPER};">
+<body class="page" style="margin: 0; padding: 0; background: {PAPER};">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: {PAPER};"><tr><td align="center">
+<table class="page" role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; background: {PAPER};">
 {body}
 </table>
 </td></tr></table>

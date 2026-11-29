@@ -37,7 +37,9 @@ def test_tag_adds_campaign_and_keeps_query():
 def test_word_card_escapes_and_links():
     card = email_v2.word_card(SITE, _sub(), WORD, None)
     assert '爱护' in card and '&lt;to take care of&gt;' in card
-    assert '/quiz?list_id=' in card and 'from=email' in card
+    # One Practice button to today's word card on the profile (Emily, 2026-11-29)
+    assert '>Practice</a>' in card and '/profile?from=email&amp;c=daily#today' in card
+    assert 'Take quiz' not in card and 'Stroke order' not in card and 'Write a sentence' not in card
     trad = email_v2.word_card(SITE, _sub('traditional'), WORD, None)
     assert '愛護' in trad and '繁' in trad
 
@@ -49,13 +51,15 @@ def test_full_email_with_everything():
                                         'button_text': 'Become a founding tester', 'button_url': '/founding-testers',
                                         'campaign': 'founding'},
                           streak=STREAK, rank=4, badges=['new_user', 'first_quiz', 'founding_tester', 'first_sentence'])
-    assert 'Thursday, November 26' in html
+    assert 'Thu, Nov 26' in html
     assert '/founding-testers?from=email&amp;c=founding' in html
     assert '12-day streak' in html and 'Best: 21 days · 2 buffer days' in html
     assert '4th this week' in html and '/leaderboard?from=email' in html
     # three rarest badges, rarest first
     assert html.index('badges/founding_tester') < html.index('badges/first_sentence') < html.index('badges/first_quiz')
     assert 'badges/new_user' not in html
+    # streak first, then the word, then the profile card, then the footer
+    assert html.index('12-day streak') < html.index('爱护') < html.index('profile_card') < html.index('footer_site')
     assert '小陈' in html and 'This app uses AI.' not in html and '/unsub?x=1' in html
 
 
