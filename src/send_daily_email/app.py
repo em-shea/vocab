@@ -94,7 +94,7 @@ def lambda_handler(event, context):
                         continue
                     # print('send emails')
                     campaign = ((announcement_data or {}).get('campaign') or 'daily') if v2 else None
-                    response = send_email(user, email_content, campaign)
+                    response = send_email(user, email_content, campaign, v2=v2)
                     email_counter += 1
                 except Exception as e:
                     print(f"Error: Failed to send email - {user.user_id}.")
@@ -191,13 +191,14 @@ def pick_word(subscription, todays_words):
 
 def assemble_v2_content(user, todays_words, announcement, ranks):
     site = os.environ['URL']
+    lang = email_v2.lang_of(user)  # immersion (中文) mode gets the email in Chinese
     cards = []
     for subscription in user.subscriptions:
         if subscription.status != 'subscribed':
             continue
         picked = pick_word(subscription, todays_words)
         if picked:
-            cards.append(email_v2.word_card(site, subscription, *picked))
+            cards.append(email_v2.word_card(site, subscription, *picked, lang=lang))
     if not cards:
         return None
 
@@ -211,7 +212,7 @@ def assemble_v2_content(user, todays_words, announcement, ranks):
     unsubscribe = (f"{site}/unsub?list={first.list_id}&char={first.character_set}"
                    f"&email={urllib.parse.quote_plus(user.email_address)}")
     return email_v2.build(site, datetime.utcnow().date(), user, cards, unsubscribe,
-                          announcement=announcement, streak=streak, rank=rank, badges=badges)
+                          announcement=announcement, streak=streak, rank=rank, badges=badges, lang=lang)
 
 def get_daily_words():
     print('getting daily words...')
@@ -299,9 +300,12 @@ def assemble_word_html_content(user_email, subscription, todays_words):
 
     return word_contents
 
-def send_email(user, email_content, campaign=None):
+def send_email(user, email_content, campaign=None, v2=False):
 
-    subject = "Daily vocab word - " + datetime.today().strftime('%b. %d, %Y')
+    if v2:
+        subject = email_v2.subject(datetime.today().date(), email_v2.lang_of(user))
+    else:
+        subject = "Daily vocab word - " + datetime.today().strftime('%b. %d, %Y')
     return send_html_email(
         ses_client,
         "Haohaotiantian <vocab@haohaotiantian.com>",
