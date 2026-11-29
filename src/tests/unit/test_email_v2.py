@@ -56,7 +56,7 @@ def test_full_email_with_everything():
     assert '12-day streak' in html and 'Buffer days: 2' in html
     # best streak sits on the profile card, below the words (Emily, 2026-11-29)
     assert html.index('爱护') < html.index('Best streak: 21 days') < html.index('profile_card')
-    assert '4th this week' in html and '/leaderboard?from=email' in html
+    assert 'Weekly rank: 4th' in html and '/leaderboard?from=email' in html
     # three rarest badges, rarest first
     assert html.index('badges/founding_tester') < html.index('badges/first_sentence') < html.index('badges/first_quiz')
     assert 'badges/new_user' not in html
@@ -89,7 +89,7 @@ def test_assemble_v2_reads_activity_and_rank(dynamodb_table):
     user = _user(public_profile=True, public_handle='abcd1234', founding_tester=True)
     with mock.patch.object(app, 'table', dynamodb_table):
         html = app.assemble_v2_content(user, {LIST_ID: [{'word': WORD}]}, None, {'abcd1234': 2})
-    assert 'streak' in html and '2nd this week' in html and 'badges/founding_tester' in html
+    assert 'streak' in html and 'Weekly rank: 2nd' in html and 'badges/founding_tester' in html
     with mock.patch.object(app, 'table', dynamodb_table):
         assert app.assemble_v2_content(_user(subscriptions=[_sub(status='unsubscribed')]), {}, None, {}) is None
 
@@ -145,7 +145,7 @@ def test_immersion_mode_email_is_in_chinese(monkeypatch):
     html = email_v2.build(SITE, TODAY, user, [card], '#', streak=STREAK, rank=4, badges=['founding_tester'], lang=lang)
     assert lang == 'cn' and '<html lang="zh">' in html
     assert '11月26日 星期四' in html and '连续 12 天' in html and '备用天数：2' in html
-    assert '最长连续：21 天' in html and '本周第 4 名' in html and '>练习</a>' in html
+    assert '最长连续：21 天' in html and '本周排名：第 4 名' in html and '>练习</a>' in html
     assert '爱惜并保护' in html and 'to cherish' not in html
     assert '请爱护书。' in html and 'Take care of the book.' not in html  # no English, as on the site
     assert '>四</div>' in html  # day stamps in Chinese (26 Nov was a Thursday)
@@ -166,3 +166,10 @@ def test_cn_definitions_data_covers_hsk_words():
     cn_definitions._tables.clear()
     assert cn_definitions.definition_for({'simplified': '阿姨', 'pinyin': 'Ā  yí', 'definition': 'x'})
     assert cn_definitions.definition_for({'simplified': 'zzz', 'pinyin': 'z'}) == ''
+
+
+def test_streak_row_ends_with_tomorrow_dotted():
+    card = email_v2.streak_card(SITE, STREAK, 1)
+    assert card.count('<td style="padding-right: 5px;">') == 7
+    assert 'dotted' in card and card.rindex('dotted') > card.rindex('dashed')  # today open, then tomorrow
+    assert '>F</div></td></tr>' in card  # TODAY is Thu 26 Nov, so the last square is Friday

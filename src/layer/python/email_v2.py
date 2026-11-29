@@ -11,7 +11,7 @@ Read-only: builds HTML from data the caller passes in.
 """
 import html
 import urllib.parse
-from datetime import date
+from datetime import date, timedelta
 
 import cn_definitions
 
@@ -36,7 +36,7 @@ TEXT = {
         'streak': '{n}-day streak',
         'buffer': 'Buffer days: {n}',
         'best': 'Best streak: {n} {days}',
-        'rank': '{nth} this week',
+        'rank': 'Weekly rank: {nth}',
         'leaderboard': 'Weekly leaderboard',
         'join': 'Join the weekly leaderboard',
         'practice': 'Practice',
@@ -52,7 +52,7 @@ TEXT = {
         'streak': '连续 {n} 天',
         'buffer': '备用天数：{n}',
         'best': '最长连续：{n} 天',
-        'rank': '本周第 {n} 名',
+        'rank': '本周排名：第 {n} 名',
         'leaderboard': '每周排行榜',
         'join': '加入排行榜',
         'practice': '练习',
@@ -194,6 +194,9 @@ def _stamp(day, lang='en'):
         style = f'background: {RED}; color: {WHITE};'
     elif status == 'open':
         style = f'border: 2px dashed {PAPER}; color: {PAPER};'
+    elif status == 'next':
+        # Tomorrow: a dim dotted square, the day still to come (Emily, 2026-11-29).
+        style = f'border: 2px dotted #6B7194; color: #6B7194;'
     else:
         style = f'border: 2px solid #4A5070; color: #8A8FA6;'
     size = 30 if status == 'done' else 26
@@ -207,7 +210,12 @@ def streak_card(site, streak, rank, lang='en'):
         return ''
     text = _t(lang)
     current = streak['current']
-    stamps = ''.join(_stamp(d, lang) for d in streak['recent'])
+    # The last six days and today, then tomorrow as a dotted square to come.
+    recent = list(streak['recent'])[-6:]
+    if recent:
+        tomorrow = (date.fromisoformat(recent[-1]['date']) + timedelta(days=1)).isoformat()
+        recent.append({'date': tomorrow, 'status': 'next', 'actions': 0})
+    stamps = ''.join(_stamp(d, lang) for d in recent)
     if rank:
         rank_text = text['rank'].format(n=rank, nth=ordinal(rank))
         rank_line = (f'<span>{esc(rank_text)}</span>'
