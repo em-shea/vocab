@@ -126,3 +126,18 @@ def test_last_week_top_three(dynamodb_table):
     assert board['last_week_start'] == '2026-11-16'
     assert [(e['rank'], e['week']['active_days']) for e in board['last_week']] == [(1, 4), (2, 2), (3, 1)]
     assert all('_last_week' not in e for e in board['entries'] + board['last_week'])
+
+
+def test_email_ranks_skip_people_who_have_not_practised(dynamodb_table):
+    # Only practice that week earns a rank; no 50-person cap (Emily, 2026-11-29).
+    for uid in ('a', 'b', 'c'):
+        _user(dynamodb_table, uid)
+        svc.set_public(dynamodb_table, uid, True)
+    _act(dynamodb_table, 'a', TODAY)
+    _act(dynamodb_table, 'b', TODAY)
+    _act(dynamodb_table, 'b', TODAY - timedelta(days=1))
+    _act(dynamodb_table, 'c', date(2026, 11, 18))  # last week only
+    this = svc.email_ranks(dynamodb_table, TODAY)
+    assert this['week'] == 'this' and sorted(this['ranks'].values()) == [1, 2]
+    monday = svc.email_ranks(dynamodb_table, date(2026, 11, 23))
+    assert monday['week'] == 'last' and list(monday['ranks'].values()) == [1]

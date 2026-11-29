@@ -88,7 +88,8 @@ def test_assemble_v2_reads_activity_and_rank(dynamodb_table):
     dynamodb_table.put_item(Item={'PK': 'USER#u1', 'SK': 'DATE#2026-11-25#QUIZ#q1'})
     user = _user(public_profile=True, public_handle='abcd1234', founding_tester=True)
     with mock.patch.object(app, 'table', dynamodb_table):
-        html = app.assemble_v2_content(user, {LIST_ID: [{'word': WORD}]}, None, {'abcd1234': 2})
+        html = app.assemble_v2_content(user, {LIST_ID: [{'word': WORD}]}, None,
+                                      {'week': 'this', 'ranks': {'abcd1234': 2}})
     assert 'streak' in html and 'Weekly rank: 2nd' in html and 'badges/founding_tester' in html
     with mock.patch.object(app, 'table', dynamodb_table):
         assert app.assemble_v2_content(_user(subscriptions=[_sub(status='unsubscribed')]), {}, None, {}) is None
@@ -107,9 +108,11 @@ def test_links_carry_ses_tags_and_unsubscribe_is_not_tracked():
 def test_weekly_ranks_include_a_board_of_one():
     # No 3-person minimum in the email (Emily, 2026-11-27).
     from send_daily_email import app
-    board = {'entries': [{'handle': 'abcd1234', 'rank': 1}]}
-    with mock.patch.object(app.public_profile_service, 'get_leaderboard', return_value=board):
-        assert app.get_weekly_ranks() == {'abcd1234': 1}
+    ranks = {'week': 'this', 'ranks': {'abcd1234': 1}}
+    with mock.patch.object(app.public_profile_service, 'email_ranks', return_value=ranks):
+        assert app.get_weekly_ranks() == ranks
+    with mock.patch.object(app.public_profile_service, 'email_ranks', side_effect=RuntimeError):
+        assert app.get_weekly_ranks() == {'week': 'this', 'ranks': {}}
 
 
 def test_buffer_day_stamp_looks_like_a_practiced_day():
@@ -168,8 +171,13 @@ def test_cn_definitions_data_covers_hsk_words():
     assert cn_definitions.definition_for({'simplified': 'zzz', 'pinyin': 'z'}) == ''
 
 
-def test_streak_row_ends_with_tomorrow_dotted():
-    card = email_v2.streak_card(SITE, STREAK, 1)
-    assert card.count('<td style="padding-right: 5px;">') == 7
-    assert 'dotted' in card and card.rindex('dotted') > card.rindex('dashed')  # today open, then tomorrow
-    assert '>F</div></td></tr>' in card  # TODAY is Thu 26 Nov, so the last square is Friday
+
+def test_rank_lines():
+    # Monday: last week's final rank (Emily, 2026-11-29)
+    assert 'Last week: 2nd' in email_v2.streak_card(SITE, STREAK, 2, rank_week='last')
+    assert '上周排名：第 2 名' in email_v2.streak_card(SITE, STREAK, 2, 'cn', True, 'last')
+    # on the board but no practice that week: no rank, just the leaderboard link
+    card = email_v2.streak_card(SITE, STREAK, None, on_board=True)
+    assert 'Weekly rank' not in card and 'Join' not in card and 'Weekly leaderboard' in card
+    assert 'Join the weekly leaderboard' in email_v2.streak_card(SITE, STREAK, None)
+    assert email_v2.streak_card(SITE, STREAK, 1).count('<td style="padding-right: 5px;">') == 7

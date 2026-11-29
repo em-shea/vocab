@@ -11,7 +11,7 @@ Read-only: builds HTML from data the caller passes in.
 """
 import html
 import urllib.parse
-from datetime import date, timedelta
+from datetime import date
 
 import cn_definitions
 
@@ -37,6 +37,7 @@ TEXT = {
         'buffer': 'Buffer days: {n}',
         'best': 'Best streak: {n} {days}',
         'rank': 'Weekly rank: {nth}',
+        'rank_last': 'Last week: {nth}',
         'leaderboard': 'Weekly leaderboard',
         'join': 'Join the weekly leaderboard',
         'practice': 'Practice',
@@ -53,6 +54,7 @@ TEXT = {
         'buffer': '备用天数：{n}',
         'best': '最长连续：{n} 天',
         'rank': '本周排名：第 {n} 名',
+        'rank_last': '上周排名：第 {n} 名',
         'leaderboard': '每周排行榜',
         'join': '加入排行榜',
         'practice': '练习',
@@ -194,9 +196,6 @@ def _stamp(day, lang='en'):
         style = f'background: {RED}; color: {WHITE};'
     elif status == 'open':
         style = f'border: 2px dashed {PAPER}; color: {PAPER};'
-    elif status == 'next':
-        # Tomorrow: a dim dotted square, the day still to come (Emily, 2026-11-29).
-        style = f'border: 2px dotted #6B7194; color: #6B7194;'
     else:
         style = f'border: 2px solid #4A5070; color: #8A8FA6;'
     size = 30 if status == 'done' else 26
@@ -204,23 +203,23 @@ def _stamp(day, lang='en'):
             f'text-align: center; font-family: {SANS}; font-size: 12px; font-weight: bold; {style}">{letter}</div></td>')
 
 
-def streak_card(site, streak, rank, lang='en'):
-    """Left out entirely for someone with no practice yet."""
+def streak_card(site, streak, rank, lang='en', on_board=False, rank_week='this'):
+    """Left out entirely for someone with no practice yet. rank is None for
+    someone not on the board, or on it but with no practice that week; the
+    latter just get the leaderboard link. On Mondays rank_week is 'last'."""
     if not streak or not streak.get('best'):
         return ''
     text = _t(lang)
     current = streak['current']
-    # The last six days and today, then tomorrow as a dotted square to come.
-    recent = list(streak['recent'])[-6:]
-    if recent:
-        tomorrow = (date.fromisoformat(recent[-1]['date']) + timedelta(days=1)).isoformat()
-        recent.append({'date': tomorrow, 'status': 'next', 'actions': 0})
-    stamps = ''.join(_stamp(d, lang) for d in recent)
+    stamps = ''.join(_stamp(d, lang) for d in streak['recent'])
     if rank:
-        rank_text = text['rank'].format(n=rank, nth=ordinal(rank))
+        rank_text = text['rank_last' if rank_week == 'last' else 'rank'].format(n=rank, nth=ordinal(rank))
         rank_line = (f'<span>{esc(rank_text)}</span>'
                      f'</td><td align="right" style="font-family: {SANS}; font-size: 14px;">'
                      f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold;">{esc(text["leaderboard"])}</a>')
+    elif on_board:
+        rank_line = (f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold;">'
+                     f'{esc(text["leaderboard"])}</a>')
     else:
         rank_line = (f'<a href="{esc(tag(site + "/profile-settings#public"))}"{_link_tag('join_leaderboard')} style="color: {PAPER}; font-weight: bold;">'
                      f'{esc(text["join"])}</a>')
@@ -328,7 +327,7 @@ def footer(site, unsubscribe_link, lang='en'):
 
 
 def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
-          streak=None, rank=None, badges=None, lang='en'):
+          streak=None, rank=None, badges=None, lang='en', on_board=False, rank_week='this'):
     """The whole email. word_cards: the HTML of each word_card(), in order.
 
     Dark mode (Emily, 2026-11-29): clients that honour prefers-color-scheme or
@@ -341,7 +340,7 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
     body = ''.join([
         header(site, today, lang),
         announcement_card(site, announcement),
-        streak_card(site, streak, rank, lang),
+        streak_card(site, streak, rank, lang, on_board, rank_week),
         ''.join(word_cards),
         profile_card(site, user, badges, streak, lang),
         footer(site, unsubscribe_link, lang),
