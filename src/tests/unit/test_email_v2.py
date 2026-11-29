@@ -179,5 +179,9 @@ def test_rank_lines():
     # on the board but no practice that week: no rank, just the leaderboard link
     card = email_v2.streak_card(SITE, STREAK, None, on_board=True)
     assert 'Weekly rank' not in card and 'Join' not in card and 'Weekly leaderboard' in card
+    assert '>Practice now</a>' in card and 'link:practice_now' in card
+    zero = email_v2.streak_card(SITE, {**STREAK, 'current': 0}, None, 'cn', True)
+    assert '开始新的连续' in zero and '连续 0 天' not in zero and '现在练习' in zero
+    assert 'Start a new streak today' in email_v2.streak_card(SITE, {**STREAK, 'current': 0}, None)
     assert 'Join the weekly leaderboard' in email_v2.streak_card(SITE, STREAK, None)
     assert email_v2.streak_card(SITE, STREAK, 1).count('<td style="padding-right: 5px;">') == 7

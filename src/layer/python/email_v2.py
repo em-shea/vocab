@@ -34,6 +34,8 @@ TEXT = {
     'en': {
         'title': "Today's word",
         'streak': '{n}-day streak',
+        'streak_zero': 'Start a new streak today',
+        'practice_now': 'Practice now',
         'buffer': 'Buffer days: {n}',
         'best': 'Best streak: {n} {days}',
         'rank': 'Weekly rank: {nth}',
@@ -51,6 +53,8 @@ TEXT = {
     'cn': {
         'title': '今日词语',
         'streak': '连续 {n} 天',
+        'streak_zero': '开始新的连续',
+        'practice_now': '现在练习',
         'buffer': '备用天数：{n}',
         'best': '最长连续：{n} 天',
         'rank': '本周排名：第 {n} 名',
@@ -212,14 +216,19 @@ def streak_card(site, streak, rank, lang='en', on_board=False, rank_week='this')
     text = _t(lang)
     current = streak['current']
     stamps = ''.join(_stamp(d, lang) for d in streak['recent'])
+    # A streak of 0 reads flat, so invite a new one instead (Emily, 2026-11-29).
+    heading = text['streak'].format(n=current) if current else text['streak_zero']
     if rank:
         rank_text = text['rank_last' if rank_week == 'last' else 'rank'].format(n=rank, nth=ordinal(rank))
         rank_line = (f'<span>{esc(rank_text)}</span>'
                      f'</td><td align="right" style="font-family: {SANS}; font-size: 14px;">'
                      f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold;">{esc(text["leaderboard"])}</a>')
     elif on_board:
-        rank_line = (f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold;">'
-                     f'{esc(text["leaderboard"])}</a>')
+        # No practice this week, so no rank: a button to practise in its place
+        # (Emily, 2026-11-29).
+        rank_line = (_button(tag(site + '/profile#today'), text['practice_now'], bg=PAPER, fg=INK, link='practice_now')
+                     + f'</td><td align="right" style="padding-top: 10px; font-family: {SANS}; font-size: 14px;">'
+                     f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold;">{esc(text["leaderboard"])}</a>')
     else:
         rank_line = (f'<a href="{esc(tag(site + "/profile-settings#public"))}"{_link_tag('join_leaderboard')} style="color: {PAPER}; font-weight: bold;">'
                      f'{esc(text["join"])}</a>')
@@ -230,7 +239,7 @@ def streak_card(site, streak, rank, lang='en', on_board=False, rank_week='this')
 <tr><td style="padding: 24px 24px 0;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
     <td class="ink" style="background: {INK}; padding: 20px; vertical-align: top;">
-      <p style="margin: 0 0 12px; font-family: {SANS}; font-size: 22px; font-weight: bold; color: {PAPER};">{esc(text['streak'].format(n=current))}</p>
+      <p style="margin: 0 0 12px; font-family: {SANS}; font-size: 22px; font-weight: bold; color: {PAPER};">{esc(heading)}</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>{stamps}</tr></table>
       <p style="margin: 12px 0 0; font-family: {SANS}; font-size: 14px; color: #C9CBD6;">{esc(buffer_line)}</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 12px; border-top: 1px solid #4A5070;"><tr>
