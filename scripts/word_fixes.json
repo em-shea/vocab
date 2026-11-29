@@ -1,0 +1,26 @@
+[
+  {
+    "word": "尽量", "level": 5,
+    "old": {"pinyin": "jìn liàng", "english": "to the full"},
+    "new": {"pinyin": "jǐn liàng", "english": "as much as possible; to the greatest extent"},
+    "why": "HSK 5 尽量 is jǐnliàng; the CC-CEDICT jìnliàng entry is a rare literary reading"
+  },
+  {
+    "word": "扛", "level": 6,
+    "old": {"pinyin": "gāng", "english": "to raise aloft with both hands"},
+    "new": {"pinyin": "káng", "english": "to carry on one's shoulder; to shoulder (a responsibility)"},
+    "why": "HSK 扛 is káng; gāng is a rare literary reading"
+  },
+  {
+    "word": "馋", "level": 6,
+    "old": {"pinyin": "chán", "english": "slander; defame; misrepresent; to speak maliciously"},
+    "new": {"pinyin": "chán", "english": "gluttonous; greedy (for food); to crave"},
+    "why": "the old English belongs to 谗 (slander)"
+  },
+  {
+    "word": "兴隆", "level": 6,
+    "old": {"pinyin": "Xīng lóng", "english": "Xinglong county in Chengde 承德[Cheng2 de2], Hebei"},
+    "new": {"pinyin": "xīng lóng", "english": "prosperous; thriving; flourishing"},
+    "why": "HSK 兴隆 is the adjective, not the county"
+  }
+]
