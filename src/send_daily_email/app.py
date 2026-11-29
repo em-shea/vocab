@@ -94,7 +94,7 @@ def lambda_handler(event, context):
                         continue
                     # print('send emails')
                     campaign = ((announcement_data or {}).get('campaign') or 'daily') if v2 else None
-                    response = send_email(user, email_content, campaign)
+                    response = send_email(user, email_content, campaign, v2=v2)
                     email_counter += 1
                 except Exception as e:
                     print(f"Error: Failed to send email - {user.user_id}.")
@@ -166,15 +166,15 @@ def get_announcement_data():
         return None
 
 def get_weekly_ranks():
-    """handle -> rank on this week's leaderboard, for everyone on it (no
-    3-person minimum in the email: early opt-ins see their rank). Read-only,
+    """{'week': 'this' | 'last', 'ranks': handle -> rank}: this week so far,
+    or last week's final ranks on a Monday. Only people who practised that
+    week have a rank, and there is no 3-person minimum in the email. Read-only,
     once per send."""
     try:
-        entries = public_profile_service.get_leaderboard(table)['entries']
+        return public_profile_service.email_ranks(table)
     except Exception as e:
         print('Leaderboard unavailable for the email: ', e)
-        return {}
-    return {e['handle']: e['rank'] for e in entries}
+        return {'week': 'this', 'ranks': {}}
 
 def pick_word(subscription, todays_words):
     """Today's word for a subscription and its first example sentence (or
@@ -191,13 +191,14 @@ def pick_word(subscription, todays_words):
 
 def assemble_v2_content(user, todays_words, announcement, ranks):
     site = os.environ['URL']
+    lang = email_v2.lang_of(user)  # immersion (中文) mode gets the email in Chinese
     cards = []
     for subscription in user.subscriptions:
         if subscription.status != 'subscribed':
             continue
         picked = pick_word(subscription, todays_words)
         if picked:
-            cards.append(email_v2.word_card(site, subscription, *picked))
+            cards.append(email_v2.word_card(site, subscription, *picked, lang=lang))
     if not cards:
         return None
 
@@ -205,13 +206,16 @@ def assemble_v2_content(user, todays_words, announcement, ranks):
     streak = streak_service.get_streak(items) if items else None
     badges = public_profile_service.badges({'Founding tester': user.founding_tester}, items,
                                            streak['best'] if streak else 0)
-    rank = ranks.get(user.public_handle) if user.public_profile and user.public_handle else None
+    on_board = bool(user.public_profile and user.public_handle)
+    rank = (ranks or {}).get('ranks', {}).get(user.public_handle) if on_board else None
+    week = (ranks or {}).get('week', 'this')
 
     first = user.subscriptions[0]
     unsubscribe = (f"{site}/unsub?list={first.list_id}&char={first.character_set}"
                    f"&email={urllib.parse.quote_plus(user.email_address)}")
     return email_v2.build(site, datetime.utcnow().date(), user, cards, unsubscribe,
-                          announcement=announcement, streak=streak, rank=rank, badges=badges)
+                          announcement=announcement, streak=streak, rank=rank, badges=badges, lang=lang,
+                          on_board=on_board, rank_week=week)
 
 def get_daily_words():
     print('getting daily words...')
@@ -299,9 +303,12 @@ def assemble_word_html_content(user_email, subscription, todays_words):
 
     return word_contents
 
-def send_email(user, email_content, campaign=None):
+def send_email(user, email_content, campaign=None, v2=False):
 
-    subject = "Daily vocab word - " + datetime.today().strftime('%b. %d, %Y')
+    if v2:
+        subject = email_v2.subject(datetime.today().date(), email_v2.lang_of(user))
+    else:
+        subject = "Daily vocab word - " + datetime.today().strftime('%b. %d, %Y')
     return send_html_email(
         ses_client,
         "Haohaotiantian <vocab@haohaotiantian.com>",

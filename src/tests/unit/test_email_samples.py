@@ -14,7 +14,7 @@ def test_all_samples_build():
 
 def test_samples_cover_the_cases():
     e = email_samples.samples(SITE)
-    assert 'A new look and new ways to study' in e['everything'] and '2nd this week' in e['everything']
+    assert 'A new look and new ways to study' in e['everything'] and 'Weekly rank: 2nd' in e['everything']
     assert '-day streak' not in e['new-subscriber']
     assert 'Join the weekly leaderboard' in e['not-on-leaderboard']
     assert '龍' in e['two-lists-traditional'] and '一举两得' in e['two-lists-traditional']

@@ -37,7 +37,9 @@ def test_tag_adds_campaign_and_keeps_query():
 def test_word_card_escapes_and_links():
     card = email_v2.word_card(SITE, _sub(), WORD, None)
     assert '爱护' in card and '&lt;to take care of&gt;' in card
-    assert '/quiz?list_id=' in card and 'from=email' in card
+    # One Practice button to today's word card on the profile (Emily, 2026-11-29)
+    assert '>Practice</a>' in card and '/profile?from=email&amp;c=daily#today' in card
+    assert 'Take quiz' not in card and 'Stroke order' not in card and 'Write a sentence' not in card
     trad = email_v2.word_card(SITE, _sub('traditional'), WORD, None)
     assert '愛護' in trad and '繁' in trad
 
@@ -49,13 +51,17 @@ def test_full_email_with_everything():
                                         'button_text': 'Become a founding tester', 'button_url': '/founding-testers',
                                         'campaign': 'founding'},
                           streak=STREAK, rank=4, badges=['new_user', 'first_quiz', 'founding_tester', 'first_sentence'])
-    assert 'Thursday, November 26' in html
+    assert 'Thu, Nov 26' in html
     assert '/founding-testers?from=email&amp;c=founding' in html
-    assert '12-day streak' in html and 'Best: 21 days · 2 buffer days' in html
-    assert '4th this week' in html and '/leaderboard?from=email' in html
+    assert '12-day streak' in html and 'Buffer days: 2' in html
+    # best streak sits on the profile card, below the words (Emily, 2026-11-29)
+    assert html.index('爱护') < html.index('Best streak: 21 days') < html.index('profile_card')
+    assert 'Weekly rank: 4th' in html and '/leaderboard?from=email' in html
     # three rarest badges, rarest first
     assert html.index('badges/founding_tester') < html.index('badges/first_sentence') < html.index('badges/first_quiz')
     assert 'badges/new_user' not in html
+    # streak first, then the word, then the profile card, then the footer
+    assert html.index('12-day streak') < html.index('爱护') < html.index('profile_card') < html.index('footer_site')
     assert '小陈' in html and 'This app uses AI.' not in html and '/unsub?x=1' in html
 
 
@@ -82,8 +88,9 @@ def test_assemble_v2_reads_activity_and_rank(dynamodb_table):
     dynamodb_table.put_item(Item={'PK': 'USER#u1', 'SK': 'DATE#2026-11-25#QUIZ#q1'})
     user = _user(public_profile=True, public_handle='abcd1234', founding_tester=True)
     with mock.patch.object(app, 'table', dynamodb_table):
-        html = app.assemble_v2_content(user, {LIST_ID: [{'word': WORD}]}, None, {'abcd1234': 2})
-    assert 'streak' in html and '2nd this week' in html and 'badges/founding_tester' in html
+        html = app.assemble_v2_content(user, {LIST_ID: [{'word': WORD}]}, None,
+                                      {'week': 'this', 'ranks': {'abcd1234': 2}})
+    assert 'streak' in html and 'Weekly rank: 2nd' in html and 'badges/founding_tester' in html
     with mock.patch.object(app, 'table', dynamodb_table):
         assert app.assemble_v2_content(_user(subscriptions=[_sub(status='unsubscribed')]), {}, None, {}) is None
 
@@ -101,9 +108,11 @@ def test_links_carry_ses_tags_and_unsubscribe_is_not_tracked():
 def test_weekly_ranks_include_a_board_of_one():
     # No 3-person minimum in the email (Emily, 2026-11-27).
     from send_daily_email import app
-    board = {'entries': [{'handle': 'abcd1234', 'rank': 1}]}
-    with mock.patch.object(app.public_profile_service, 'get_leaderboard', return_value=board):
-        assert app.get_weekly_ranks() == {'abcd1234': 1}
+    ranks = {'week': 'this', 'ranks': {'abcd1234': 1}}
+    with mock.patch.object(app.public_profile_service, 'email_ranks', return_value=ranks):
+        assert app.get_weekly_ranks() == ranks
+    with mock.patch.object(app.public_profile_service, 'email_ranks', side_effect=RuntimeError):
+        assert app.get_weekly_ranks() == {'week': 'this', 'ranks': {}}
 
 
 def test_buffer_day_stamp_looks_like_a_practiced_day():
@@ -127,3 +136,52 @@ def test_examples_lookup(tmp_path, monkeypatch):
     assert example_sentences.examples_for({'simplified': '爱护', 'pinyin': 'Ài  Hù'})[0]['zh'] == '爱护环境。'
     assert example_sentences.examples_for({'simplified': '爱护', 'pinyin': 'ài hù'}, traditional=True)[0]['zh'] == '愛護環境。'
     assert example_sentences.examples_for({'simplified': '朋友', 'pinyin': 'péng you'}) == []
+
+
+def test_immersion_mode_email_is_in_chinese(monkeypatch):
+    import cn_definitions
+    monkeypatch.setattr(cn_definitions, '_tables', {False: {'爱护|ài hù': '爱惜并保护'}})
+    user = _user(language_preference='cn')
+    lang = email_v2.lang_of(user)
+    ex = {'zh': '请爱护书。', 'pinyin': 'Qǐng àihù shū.', 'en': 'Take care of the book.'}
+    card = email_v2.word_card(SITE, _sub(), WORD, ex, lang=lang)
+    html = email_v2.build(SITE, TODAY, user, [card], '#', streak=STREAK, rank=4, badges=['founding_tester'], lang=lang)
+    assert lang == 'cn' and '<html lang="zh">' in html
+    assert '11月26日 星期四' in html and '连续 12 天' in html and '备用天数：2' in html
+    assert '最长连续：21 天' in html and '本周排名：第 4 名' in html and '>练习</a>' in html
+    assert '爱惜并保护' in html and 'to cherish' not in html
+    assert '请爱护书。' in html and 'Take care of the book.' not in html  # no English, as on the site
+    assert '>四</div>' in html  # day stamps in Chinese (26 Nov was a Thursday)
+    assert '首批测试者' in html and '退订' in html and 'Unsubscribe' not in html
+    assert email_v2.subject(TODAY, 'cn') == '今日词语 - 2026年11月26日'
+    assert email_v2.subject(TODAY, 'en') == 'Daily vocab word - Nov. 26, 2026'
+
+
+def test_immersion_keeps_english_definition_when_no_chinese_one(monkeypatch):
+    import cn_definitions
+    monkeypatch.setattr(cn_definitions, '_tables', {False: {}})
+    card = email_v2.word_card(SITE, _sub(), WORD, None, lang='cn')
+    assert 'to cherish' in card
+
+
+def test_cn_definitions_data_covers_hsk_words():
+    import cn_definitions
+    cn_definitions._tables.clear()
+    assert cn_definitions.definition_for({'simplified': '阿姨', 'pinyin': 'Ā  yí', 'definition': 'x'})
+    assert cn_definitions.definition_for({'simplified': 'zzz', 'pinyin': 'z'}) == ''
+
+
+
+def test_rank_lines():
+    # Monday: last week's final rank (Emily, 2026-11-29)
+    assert 'Last week: 2nd' in email_v2.streak_card(SITE, STREAK, 2, rank_week='last')
+    assert '上周排名：第 2 名' in email_v2.streak_card(SITE, STREAK, 2, 'cn', True, 'last')
+    # on the board but no practice that week: no rank, just the leaderboard link
+    card = email_v2.streak_card(SITE, STREAK, None, on_board=True)
+    assert 'Weekly rank' not in card and 'Join' not in card and 'Weekly leaderboard' in card
+    assert '>Practice now</a>' in card and 'link:practice_now' in card
+    zero = email_v2.streak_card(SITE, {**STREAK, 'current': 0}, None, 'cn', True)
+    assert '开始新的连续' in zero and '连续 0 天' not in zero and '现在练习' in zero
+    assert 'Start a new streak today' in email_v2.streak_card(SITE, {**STREAK, 'current': 0}, None)
+    assert 'Join the weekly leaderboard' in email_v2.streak_card(SITE, STREAK, None)
+    assert email_v2.streak_card(SITE, STREAK, 1).count('<td style="padding-right: 5px;">') == 7

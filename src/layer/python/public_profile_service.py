@@ -171,11 +171,7 @@ def _rank(rows, week_key):
     return rows
 
 
-def get_leaderboard(table, today=None):
-    """Every public profile ranked for this week (Monday to today, UTC): active
-    days, then activities, then current streak. Also last week's top 3
-    (Monday to Sunday before), for showing on Mondays. Read-only."""
-    today = today or datetime.now(timezone.utc).date()
+def _rows(table, today):
     pointers = dynamodb_service.query_all_pages(
         table, IndexName='GSI1', KeyConditionExpression=Key('GSI1PK').eq('PUBLIC'),
     )
@@ -187,6 +183,29 @@ def get_leaderboard(table, today=None):
         row = summary(table, handle, p['Cognito id'], today)
         if row:
             rows.append(row)
+    return rows
+
+
+def email_ranks(table, today=None):
+    """handle -> rank for the daily email, with no size cap. On Mondays it is
+    last week's final rank, since this week has barely started; other days,
+    this week so far. Only people who practised that week get a rank
+    (Emily, 2026-11-29). Returns {'week': 'this' | 'last', 'ranks': {...}}.
+    Read-only."""
+    today = today or datetime.now(timezone.utc).date()
+    key = '_last_week' if today.weekday() == 0 else 'week'
+    rows = [r for r in _rows(table, today) if r[key]['active_days'] > 0]
+    ranked = _rank(rows, key)
+    return {'week': 'last' if key == '_last_week' else 'this',
+            'ranks': {r['handle']: i for i, r in enumerate(ranked, 1)}}
+
+
+def get_leaderboard(table, today=None):
+    """Every public profile ranked for this week (Monday to today, UTC): active
+    days, then activities, then current streak. Also last week's top 3
+    (Monday to Sunday before), for showing on Mondays. Read-only."""
+    today = today or datetime.now(timezone.utc).date()
+    rows = _rows(table, today)
 
     last_week = []
     for i, row in enumerate(_rank(rows, '_last_week')[:3], 1):
