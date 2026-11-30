@@ -90,3 +90,7 @@ class User:
     public_profile: bool = False
     public_handle: Optional [str] = None
     founding_tester: bool = False
+    # Standalone feature announcement emails (not the daily email or its
+    # announcement card). On unless the learner turns them off in profile
+    # settings (Emily, 2026-11-30). Any sender of those emails must check it.
+    feature_updates: bool = True

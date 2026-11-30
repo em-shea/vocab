@@ -161,6 +161,7 @@ def _format_user_data(user_data):
             user.public_profile = bool(item.get('Public profile', False))
             user.public_handle = item.get('Public handle')
             user.founding_tester = bool(item.get('Founding tester', False))
+            user.feature_updates = bool(item.get('Feature updates', True))
 
         # If Dynamo item is a list subscription, add the list to the user's lists dict
         elif sk.startswith(SK_LIST_PREFIX):

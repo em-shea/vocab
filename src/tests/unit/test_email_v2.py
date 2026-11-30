@@ -210,3 +210,4 @@ def test_new_look_announcement_only_for_existing_subscribers():
     assert 'Things changed.' not in email_v2.build(SITE, TODAY, old, [card], '#', announcement=ann2)
     # no known join date counts as existing
     assert email_v2.announcement_for(ann, _user(subscriptions=[]), TODAY) is ann
+
