@@ -27,6 +27,14 @@ ANNOUNCEMENT = {
     'button_text': 'Try it now',
     'button_url': '/profile',
     'campaign': 'test',
+    # Joined after the cutoff: the features, without "new look".
+    'for_new': {
+        'title': 'Put your daily words into practice',
+        'message': "Write your own sentences with each day's word, learn to write characters stroke by stroke, "
+                   "and build a daily streak on your profile.",
+        'button_text': 'Try it out',
+        'button_url': '/profile',
+    },
 }
 
 
@@ -45,13 +53,13 @@ def _streak(current, best, buffer=0, today_done=False):
     return {'current': current, 'best': best, 'buffer': buffer, 'recent': recent}
 
 
-def _sub(char='simplified', name='HSK Level 3'):
+def _sub(char='simplified', name='HSK Level 3', since='2026-01-01T00:00:00'):
     return Subscription(list_name=name, unique_list_id=f'{LIST_ID}#{char.upper()}', list_id=LIST_ID,
-                        character_set=char, status='subscribed', date_subscribed='2026-01-01T00:00:00')
+                        character_set=char, status='subscribed', date_subscribed=since)
 
 
-def _user(alias='小陈', subs=None, language_preference='en'):
-    return User(email_address='sample@example.com', user_id='sample', character_set_preference='simplified',
+def _user(alias='小陈', subs=None, language_preference='en', joined='2025-03-01T00:00:00'):
+    return User(date_created=joined, email_address='sample@example.com', user_id='sample', character_set_preference='simplified',
                 user_alias=alias, user_alias_pinyin='', user_alias_emoji='Not set',
                 subscriptions=subs or [_sub()], quizzes=[], sentences=[],
                 language_preference=language_preference)
@@ -70,10 +78,11 @@ def samples(site, announcement=ANNOUNCEMENT):
         'everything': build(_user(), [card(_sub(), WORDS['simplified'])],
                             streak=_streak(5, 21, buffer=2), rank=2,
                             badges=['new_user', 'first_quiz', 'founding_tester', 'first_sentence', 'first_stroke_order']),
-        'new-subscriber': build(_user(alias='Not set'), [card(_sub(), WORDS['simplified'])]),
+        'new-subscriber': build(_user(alias='Not set', joined=f'{TODAY.isoformat()}T08:00:00',
+                                      subs=[_sub(since=f'{TODAY.isoformat()}T08:00:00')]), [card(_sub(), WORDS['simplified'])]),
         'not-on-leaderboard': build(_user(alias='小黄'),
                                     [card(_sub(), WORDS['simplified'])],
-                                    streak=_streak(1, 1), rank=None, badges=['new_user']),
+                                    streak=_streak(4, 12, buffer=1), rank=None, badges=['new_user', 'first_quiz']),
         'two-lists-traditional': build(_user(subs=[_sub('traditional', 'HSK Level 1'), _sub('simplified', 'HSK Level 6')]),
                                        [card(_sub('traditional', 'HSK Level 1'), WORDS['traditional']),
                                         card(_sub('simplified', 'HSK Level 6'), WORDS['long'])],

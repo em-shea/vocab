@@ -42,6 +42,9 @@ TEXT = {
         'rank_last': 'Last week: {nth}',
         'leaderboard': 'Weekly leaderboard',
         'join': 'Join the weekly leaderboard',
+        'start_title': 'Create your profile',
+        'start_body': 'Sign in to keep a daily streak, earn badges and join the weekly leaderboard.',
+        'start_button': 'Sign in',
         'practice': 'Practice',
         'example': 'Example',
         'profile': 'Your profile',
@@ -61,6 +64,9 @@ TEXT = {
         'rank_last': '上周排名：第 {n} 名',
         'leaderboard': '每周排行榜',
         'join': '加入排行榜',
+        'start_title': '创建你的主页',
+        'start_body': '登录后即可记录连续学习天数、获得徽章并加入每周排行榜。',
+        'start_button': '登录',
         'practice': '练习',
         'example': '例句',
         'profile': '我的主页',
@@ -161,6 +167,33 @@ def header(site, today, lang='en'):
 </td></tr>'''
 
 
+def joined_on(user):
+    """The earliest day we know this person was with us: their account's
+    'Date created' or their first list subscription. None if neither is set."""
+    days = [str(d)[:10] for d in [getattr(user, 'date_created', None)]
+            + [s.date_subscribed for s in (user.subscriptions or [])] if d]
+    return min(days) if days else None
+
+
+def announcement_for(announcement, user, today):
+    """Which announcement this person sees. Only people who were already
+    subscribed get the main one (e.g. "A new look"); anyone newer gets
+    announcement['for_new'] instead, an introduction to the features, or
+    nothing if there isn't one (Emily, 2026-11-30). 'Already subscribed'
+    means joined before announcement['existing_before'] (YYYY-MM-DD), or
+    before today when that isn't set. No known join date counts as existing."""
+    if not announcement:
+        return None
+    cutoff = announcement.get('existing_before') or today.isoformat()
+    joined = joined_on(user)
+    if joined is None or joined < cutoff:
+        return announcement
+    new = announcement.get('for_new')
+    if not new or not new.get('message'):
+        return None
+    return {'campaign': announcement.get('campaign'), **new}
+
+
 def announcement_card(site, announcement):
     """announcement: {'title', 'message', 'button_text', 'button_url', 'campaign'}
     from the day's S3 JSON. Only 'message' is required."""
@@ -222,16 +255,16 @@ def streak_card(site, streak, rank, lang='en', on_board=False, rank_week='this')
         rank_text = text['rank_last' if rank_week == 'last' else 'rank'].format(n=rank, nth=ordinal(rank))
         rank_line = (f'<span>{esc(rank_text)}</span>'
                      f'</td><td align="right" style="font-family: {SANS}; font-size: 14px;">'
-                     f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold;">{esc(text["leaderboard"])}</a>')
+                     f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold; text-decoration: underline;">{esc(text["leaderboard"])}&nbsp;&rarr;</a>')
     elif on_board:
         # No practice this week, so no rank: a button to practise in its place
         # (Emily, 2026-11-29).
         rank_line = (_button(tag(site + '/profile#today'), text['practice_now'], bg=PAPER, fg=INK, link='practice_now')
                      + f'</td><td align="right" style="padding-top: 10px; font-family: {SANS}; font-size: 14px;">'
-                     f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold;">{esc(text["leaderboard"])}</a>')
+                     f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold; text-decoration: underline;">{esc(text["leaderboard"])}&nbsp;&rarr;</a>')
     else:
-        rank_line = (f'<a href="{esc(tag(site + "/profile-settings#public"))}"{_link_tag('join_leaderboard')} style="color: {PAPER}; font-weight: bold;">'
-                     f'{esc(text["join"])}</a>')
+        rank_line = (f'<a href="{esc(tag(site + "/profile-settings#public"))}"{_link_tag('join_leaderboard')} style="color: {PAPER}; font-weight: bold; text-decoration: underline;">'
+                     f'{esc(text["join"])}&nbsp;&rarr;</a>')
     # Buffer days only here; the best streak moved to the profile card (Emily, 2026-11-29).
     buffer_line = text['buffer'].format(n=streak.get('buffer') or 0)
 
@@ -250,9 +283,30 @@ def streak_card(site, streak, rank, lang='en', on_board=False, rank_week='this')
 </td></tr>'''
 
 
+def start_card(site, user, lang='en'):
+    """For someone with no practice yet (a new subscriber): an invitation to
+    sign in and make a profile, in place of the avatar and profile button
+    (Emily, 2026-11-30). The sign-in page fills in their email from ?email=."""
+    text = _t(lang)
+    query = urllib.parse.urlencode({'email': user.email_address, 'next': '/profile'})
+    return f'''
+<tr><td style="padding: 24px 24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="card" align="center" style="background: {WHITE}; border: 2px solid {INK}; padding: 20px;">
+      <p class="ink-text" style="margin: 0; font-family: {SANS}; font-size: 20px; font-weight: bold; color: {INK};">{esc(text['start_title'])}</p>
+      <p class="muted-text" style="margin: 8px 0 0; font-family: {SANS}; font-size: 15px; line-height: 1.5; color: {MUTED};">{esc(text['start_body'])}</p>
+      <p style="margin: 14px 0 0;">{_button(tag(site + '/signin?' + query), text['start_button'], bg=RED, fg=WHITE, link='sign_in')}</p>
+    </td>
+  </tr></table>
+</td></tr>'''
+
+
 def profile_card(site, user, badges, streak=None, lang='en'):
     """Avatar, name, best streak, rarest badges and a link to the profile:
-    last, above the footer (Emily, 2026-11-29)."""
+    last, above the footer (Emily, 2026-11-29). Someone with no practice yet
+    gets start_card() instead."""
+    if not streak or not streak.get('best'):
+        return start_card(site, user, lang)
     text = _t(lang)
     names = BADGE_NAMES.get(lang, BADGE_NAMES['en'])
     name = user.user_alias if user.user_alias not in (None, '', 'Not set') else None
@@ -348,7 +402,7 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
         return None
     body = ''.join([
         header(site, today, lang),
-        announcement_card(site, announcement),
+        announcement_card(site, announcement_for(announcement, user, today)),
         streak_card(site, streak, rank, lang, on_board, rank_week),
         ''.join(word_cards),
         profile_card(site, user, badges, streak, lang),

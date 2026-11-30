@@ -68,7 +68,10 @@ def test_full_email_with_everything():
 def test_no_streak_card_without_practice_and_join_prompt_without_rank():
     card = email_v2.word_card(SITE, _sub(), WORD, None)
     plain = email_v2.build(SITE, TODAY, _user(), [card], '#')
-    assert 'streak' not in plain and 'Your profile' in plain  # footer link only
+    assert 'Buffer days' not in plain and 'Your profile' in plain  # footer link only
+    # no practice yet: a sign-in invitation in place of the avatar and profile button
+    assert 'Create your profile' in plain and 'avatar.png' not in plain
+    assert '/signin?email=a%40example.com&amp;next=%2Fprofile&amp;from=email' in plain
     joined = email_v2.build(SITE, TODAY, _user(), [card], '#', streak=STREAK, rank=None, badges=['new_user'])
     assert 'Join the weekly leaderboard' in joined
 
@@ -185,3 +188,25 @@ def test_rank_lines():
     assert 'Start a new streak today' in email_v2.streak_card(SITE, {**STREAK, 'current': 0}, None)
     assert 'Join the weekly leaderboard' in email_v2.streak_card(SITE, STREAK, None)
     assert email_v2.streak_card(SITE, STREAK, 1).count('<td style="padding-right: 5px;">') == 7
+
+
+def test_new_look_announcement_only_for_existing_subscribers():
+    ann = {'title': 'A new look', 'message': 'Things changed.', 'campaign': 'launch',
+           'for_new': {'title': 'Try the features', 'message': 'Sentences and strokes.',
+                       'button_text': 'Try it out', 'button_url': '/profile'}}
+    card = email_v2.word_card(SITE, _sub(), WORD, None)
+    old = _user(date_created='2025-05-01T00:00:00')
+    new = _user(date_created=f'{TODAY.isoformat()}T09:00:00',
+                subscriptions=[Subscription(list_name='HSK Level 3', unique_list_id='x#SIMPLIFIED', list_id='x',
+                                            character_set='simplified', status='subscribed',
+                                            date_subscribed=f'{TODAY.isoformat()}T09:00:00')])
+    old_html = email_v2.build(SITE, TODAY, old, [card], '#', announcement=ann)
+    new_html = email_v2.build(SITE, TODAY, new, [card], '#', announcement=ann)
+    assert 'A new look' in old_html and 'Try the features' not in old_html
+    assert 'Try the features' in new_html and 'A new look' not in new_html
+    assert '/profile?from=email&amp;c=launch' in new_html
+    # existing_before moves the line; with no for_new, new people get no announcement
+    ann2 = {'message': 'Things changed.', 'existing_before': '2025-01-01'}
+    assert 'Things changed.' not in email_v2.build(SITE, TODAY, old, [card], '#', announcement=ann2)
+    # no known join date counts as existing
+    assert email_v2.announcement_for(ann, _user(subscriptions=[]), TODAY) is ann
