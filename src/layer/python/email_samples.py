@@ -50,16 +50,17 @@ def _sub(char='simplified', name='HSK Level 3'):
                         character_set=char, status='subscribed', date_subscribed='2026-01-01T00:00:00')
 
 
-def _user(alias='小陈', subs=None):
+def _user(alias='小陈', subs=None, language_preference='en'):
     return User(email_address='sample@example.com', user_id='sample', character_set_preference='simplified',
                 user_alias=alias, user_alias_pinyin='', user_alias_emoji='Not set',
-                subscriptions=subs or [_sub()], quizzes=[], sentences=[])
+                subscriptions=subs or [_sub()], quizzes=[], sentences=[],
+                language_preference=language_preference)
 
 
 def samples(site, announcement=ANNOUNCEMENT):
     """{name: html} for each case worth checking."""
-    def card(sub, word):
-        return email_v2.word_card(site, sub, word, {'zh': '我们要爱护环境。', 'pinyin': 'Wǒmen yào àihù huánjìng.', 'en': 'We should take care of the environment.'})
+    def card(sub, word, lang='en'):
+        return email_v2.word_card(site, sub, word, lang=lang, example={'zh': '我们要爱护环境。', 'pinyin': 'Wǒmen yào àihù huánjìng.', 'en': 'We should take care of the environment.'})
 
     def build(user, cards, **kw):
         return email_v2.build(site, TODAY, user, cards, site + '/unsub?email=sample%40example.com',
@@ -81,6 +82,19 @@ def samples(site, announcement=ANNOUNCEMENT):
         'no-announcement': email_v2.build(site, TODAY, _user(), [card(_sub(), WORDS['simplified'])],
                                           site + '/unsub', streak=_streak(3, 9), rank=1,
                                           badges=['new_user', 'first_quiz', 'first_sentence']),
+        # On the leaderboard, no practice this week: no rank, a Practice now button
+        # and 'Start a new streak today' (Emily, 2026-11-29).
+        'no-practice-this-week': build(_user(alias='小金'), [card(_sub(), WORDS['simplified'])],
+                                       streak=_streak(0, 9), rank=None, badges=['first_quiz', 'new_user'],
+                                       on_board=True),
+        'monday-last-week-rank': email_v2.build(site, date(2026, 11, 30), _user(), [card(_sub(), WORDS['simplified'])],
+                                                site + '/unsub', streak=_streak(5, 21, buffer=2), rank=2,
+                                                badges=['founding_tester'], on_board=True, rank_week='last'),
+        'immersion': email_v2.build(site, TODAY, _user(language_preference='cn'),
+                                    [card(_sub(), WORDS['simplified'], 'cn')], site + '/unsub',
+                                    streak=_streak(6, 6, buffer=3, today_done=True), rank=3,
+                                    badges=['founding_tester', 'first_sentence', 'first_quiz'],
+                                    on_board=True, lang='cn'),
     }
 
 
