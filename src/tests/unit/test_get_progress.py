@@ -120,3 +120,11 @@ def test_a_word_sent_again_later_needs_the_full_rule():
 def test_progress_includes_the_streak(seeded_vocab_lists, dynamodb_table):
     body = _body(lambda_handler(_event(), ''))
     assert set(body['streak']) >= {'current', 'best', 'buffer', 'buffer_max', 'today_done', 'recent'}
+
+
+def test_returns_the_badges_earned(seeded_vocab_lists, dynamodb_table):
+    _seed(dynamodb_table)
+    assert _body(lambda_handler(_event(), ''))['badges'] == ['new_user']
+    _quiz(dynamodb_table, _day(30), [('W1', True)])
+    _proficient_extras(dynamodb_table, 'W1', _day(40))
+    assert _body(lambda_handler(_event(), ''))['badges'] == ['new_user', 'first_quiz', 'first_sentence', 'first_stroke_order']

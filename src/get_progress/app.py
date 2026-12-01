@@ -6,13 +6,16 @@ import user_service
 import vocab_list_service
 import progress_service
 import streak_service
+import public_profile_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
 
 # GET /progress: for each of the signed-in user's lists, how many words it has,
 # how many the user has been sent, and how many they are proficient in (rule in
-# progress_service.PROFICIENT), and the daily streak (streak_service). Read-only.
+# progress_service.PROFICIENT), the daily streak (streak_service), and the badges
+# the user has earned (public_profile_service.badges; the profile's first-steps
+# checklist ticks off from these). Read-only.
 def lambda_handler(event, context):
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
     try:
@@ -32,4 +35,5 @@ def lambda_handler(event, context):
         "lists": rows,
         "proficient_rule": progress_service.PROFICIENT,
         "streak": streak,
+        "badges": public_profile_service.badges({'Founding tester': user.founding_tester}, items, streak['best']),
     })
