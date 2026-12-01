@@ -567,6 +567,7 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          STAGE: !Ref Stage
       Events:
         SubmitFeedbackApi:
           Type: Api

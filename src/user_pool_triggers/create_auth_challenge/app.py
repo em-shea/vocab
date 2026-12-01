@@ -3,6 +3,9 @@ import jwt
 import time
 import uuid
 import boto3
+import urllib.parse
+
+import email_v2
 
 from email_message import send_html_email
 
@@ -79,27 +82,31 @@ def generate_login_code(event):
     # Deliberately not logged - this is the secret the user receives by email
     return encoded
 
+SITES = {
+    'staging': 'https://staging.haohaotiantian.com',
+    'prod': 'https://haohaotiantian.com',
+}
+
+
 def assemble_email_contents(secret_login_code):
-
-    email_template = 'signin_code_template.html'
-    login_link_staging = 'https://staging.haohaotiantian.com/verification?code=' + secret_login_code
-    login_link_prod = 'https://haohaotiantian.com/verification?code=' + secret_login_code
-    
-    abs_dir = os.path.dirname(os.path.abspath(__file__))
-    with open(os.path.join(abs_dir, email_template)) as fh:
-        contents = fh.read()
-
-    email_contents = contents.replace("{secret_login_code}", secret_login_code)
-    if os.environ["STAGE"] == "staging":
-        email_contents = email_contents.replace("{login_link}", login_link_staging)
-    if os.environ["STAGE"] == "prod":
-        email_contents = email_contents.replace("{login_link}", login_link_prod)
-
-    return email_contents
+    """The sign-in email, in the daily email's look (email_v2)."""
+    site = SITES[os.environ["STAGE"]]
+    login_link = site + '/verification?code=' + urllib.parse.quote(secret_login_code, safe='')
+    # The code is a JWT (letters, digits, '-', '_', '.'), so quoting leaves it unchanged.
+    inner = (
+        email_v2.heading('Sign in to Haohaotiantian')
+        + f'<p style="margin: 16px 0 0;">{email_v2._button(login_link, "Sign in", bg=email_v2.RED, fg=email_v2.WHITE)}</p>'
+        + email_v2.paragraph('This link expires in 3 minutes.', muted=True, size=14, top=16)
+        + email_v2.paragraph(
+            f'Link expired? <a href="{email_v2.esc(site + "/signin")}" style="color: {email_v2.RED};">Get a new one</a>.',
+            muted=True, size=14, top=4)
+        + email_v2.paragraph("Didn't ask to sign in? You can ignore this email.", muted=True, size=14, top=4)
+    )
+    return email_v2.simple_email(site, 'Sign in to Haohaotiantian', [email_v2.card(inner)])
 
 def send_notification_email(user_email, email_content):
 
-    subject_line = "Follow this link to sign in to Haohaotiantian."
+    subject_line = "Your Haohaotiantian sign-in link"
     return send_html_email(
         ses_client,
         "Haohaotiantian <signin@haohaotiantian.com>",

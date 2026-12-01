@@ -151,15 +151,17 @@ def _button(href, text, bg=INK, fg=PAPER, border=None, link=None):
             f'text-decoration: none; padding: 10px 16px; margin: 3px 2px;">{esc(text)}</a>')
 
 
-def header(site, today, lang='en'):
+def header(site, today=None, lang='en', link_tag='logo'):
     # Short date, and every cell nowrap: on a phone the long date squeezed the
-    # name under the logo (Emily, 2026-11-29).
-    day = date_label(today, lang)
+    # name under the logo (Emily, 2026-11-29). No date (today=None) for one-off
+    # emails such as the sign-in link.
+    day = date_label(today, lang) if today else ''
+    logo_href = tag(site + '/') if link_tag else site + '/'
     return f'''
 <tr><td class="ink" style="background: {INK}; padding: 16px 24px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
     <td width="40" style="vertical-align: middle; white-space: nowrap;">
-      <a href="{esc(tag(site + '/'))}"{_link_tag('logo')} style="text-decoration: none;"><img src="{site}/email/logo.png" width="40" height="40" alt="好" style="display: block; border: 0;"></a>
+      <a href="{esc(logo_href)}"{_link_tag(link_tag)} style="text-decoration: none;"><img src="{site}/email/logo.png" width="40" height="40" alt="好" style="display: block; border: 0;"></a>
     </td>
     <td style="vertical-align: middle; white-space: nowrap; padding-left: 10px; font-family: {SANS}; font-size: 18px; font-weight: bold; color: {PAPER};">Haohaotiantian</td>
     <td align="right" style="vertical-align: middle; white-space: nowrap; font-family: {SANS}; font-size: 13px; color: #C9CBD6;">{esc(day)}</td>
@@ -408,10 +410,15 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
         profile_card(site, user, badges, streak, lang),
         footer(site, unsubscribe_link, lang),
     ])
+    return page(body, _t(lang)['title'], lang)
+
+
+def page(body, title, lang='en'):
+    """The outer frame every email shares: cream page, 600px column, our dark theme."""
     return f'''<!doctype html>
 <html lang="{'zh' if lang == 'cn' else 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
-<title>{esc(_t(lang)['title'])}</title>
+<title>{esc(title)}</title>
 <style>
 :root {{ color-scheme: light dark; supported-color-schemes: light dark; }}
 @media (prefers-color-scheme: dark) {{
@@ -434,3 +441,40 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
 </table>
 </td></tr></table>
 </body></html>'''
+
+
+def card(inner, padding=24):
+    """A white card with the ink border, as in the daily email."""
+    return f'''
+<tr><td style="padding: 24px 24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="card" align="center" style="background: {WHITE}; border: 2px solid {INK}; padding: {padding}px;">
+      {inner}
+    </td>
+  </tr></table>
+</td></tr>'''
+
+
+def heading(text):
+    return f'<p class="ink-text" style="margin: 0; font-family: {SANS}; font-size: 20px; font-weight: bold; color: {INK};">{esc(text)}</p>'
+
+
+def paragraph(html_text, muted=False, align='center', size=15, top=12, extra=''):
+    """html_text is inserted as is: escape anything from users first."""
+    cls, color = ('muted-text', MUTED) if muted else ('ink-text', BODY)
+    return (f'<p class="{cls}" style="margin: {top}px 0 0; font-family: {SANS}; font-size: {size}px; '
+            f'line-height: 1.5; color: {color}; text-align: {align};{extra}">{html_text}</p>')
+
+
+def simple_footer(site):
+    """Footer for one-off emails (sign-in, feedback): no lists, no unsubscribe."""
+    return f'''
+<tr><td class="muted-text" align="center" style="padding: 24px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
+  <p style="margin: 0;">Chinese vocabulary practice from <a href="{esc(site + '/')}" style="color: {RED};">haohaotiantian.com</a></p>
+</td></tr>'''
+
+
+def simple_email(site, title, cards):
+    """A one-off email in the daily email's look: header, cards, short footer."""
+    return page(header(site, None, link_tag=None) + ''.join(cards) + simple_footer(site), title)
+
