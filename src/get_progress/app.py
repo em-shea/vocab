@@ -35,5 +35,5 @@ def lambda_handler(event, context):
         "lists": rows,
         "proficient_rule": progress_service.PROFICIENT,
         "streak": streak,
-        "badges": public_profile_service.badges({'Founding tester': user.founding_tester}, items, streak['best']),
+        "badges": public_profile_service.badges({'Founding tester': user.founding_tester, 'Public handle': user.public_handle}, items, streak['best']),
     })
