@@ -14,6 +14,7 @@ import boto3
 import api_response
 import user_service
 from email_message import send_html_email
+import email_v2
 
 MAX_LENGTH = 2000
 INBOX = 'nihao@haohaotiantian.com'
@@ -85,16 +86,23 @@ def email_html(user, message, page):
     return ''.join(lines)
 
 
+SITE = {'staging': 'https://staging.haohaotiantian.com', 'prod': 'https://haohaotiantian.com'}
+
+
 def confirmation_html(user, message):
+    """In the daily email's look (email_v2)."""
     name = _name(user)
     greeting = f'Hi {html.escape(name)},' if name else 'Hi,'
-    text = 'font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; color: #3E4257;'
-    return (f'<div style="background: #FAF5EA; padding: 24px;">'
-            f'<p style="{text}">{greeting}</p>'
-            f'<p style="{text}">Thanks for your feedback. It helps us keep improving Haohaotiantian. '
-            f'We read every message, and if we have questions we\'ll reply to this email.</p>'
-            f'<p style="{text} margin-bottom: 4px;">You wrote:</p>'
-            f'<p style="{text} white-space: pre-wrap; border-left: 3px solid #C93F1F; padding-left: 12px; margin-top: 0;">'
-            f'{html.escape(message)}</p>'
-            f'<p style="{text}">谢谢，<br>The Haohaotiantian team</p>'
-            f'</div>')
+    site = SITE.get(os.environ.get('STAGE'), SITE['prod'])
+    left = 'left'
+    inner = (
+        email_v2.heading('Thanks for your feedback')
+        + email_v2.paragraph(greeting, align=left, top=16)
+        + email_v2.paragraph('It helps us keep improving Haohaotiantian. We read every message, '
+                             'and if we have questions we\'ll reply to this email.', align=left)
+        + email_v2.paragraph('You wrote:', align=left)
+        + email_v2.paragraph(html.escape(message), align=left, top=4,
+                             extra=f' white-space: pre-wrap; border-left: 3px solid {email_v2.RED}; padding-left: 12px;')
+        + email_v2.paragraph('谢谢，<br>The Haohaotiantian team', align=left, top=16)
+    )
+    return email_v2.simple_email(site, 'We got your feedback', [email_v2.card(inner)])

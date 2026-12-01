@@ -208,3 +208,24 @@ class VerifyAuthChallengeResponseTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SignInEmailTest(unittest.TestCase):
+    """The sign-in email uses the daily email's look (email_v2)."""
+
+    def test_staging_email_links_to_staging_and_uses_new_frame(self):
+        from create_auth_challenge.app import assemble_email_contents
+        with mock.patch.dict(os.environ, {'STAGE': 'staging'}):
+            html = assemble_email_contents('abc.def-ghi_jkl')
+        self.assertIn('https://staging.haohaotiantian.com/verification?code=abc.def-ghi_jkl', html)
+        self.assertIn('https://staging.haohaotiantian.com/signin', html)
+        self.assertIn('/email/logo.png', html)
+        self.assertIn('#FAF5EA', html)
+        self.assertNotIn('#ff4c00', html)
+
+    def test_prod_email_links_to_prod(self):
+        from create_auth_challenge.app import assemble_email_contents
+        with mock.patch.dict(os.environ, {'STAGE': 'prod'}):
+            html = assemble_email_contents('abc')
+        self.assertIn('https://haohaotiantian.com/verification?code=abc', html)
+        self.assertNotIn('staging.', html)
