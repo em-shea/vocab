@@ -128,3 +128,11 @@ def test_returns_the_badges_earned(seeded_vocab_lists, dynamodb_table):
     _quiz(dynamodb_table, _day(30), [('W1', True)])
     _proficient_extras(dynamodb_table, 'W1', _day(40))
     assert _body(lambda_handler(_event(), ''))['badges'] == ['new_user', 'first_quiz', 'first_sentence', 'first_stroke_order']
+
+
+def test_joined_leaderboard_badge_from_public_handle(seeded_vocab_lists, dynamodb_table):
+    _seed(dynamodb_table)
+    dynamodb_table.update_item(Key={'PK': f'USER#{USER}', 'SK': f'USER#{USER}'},
+                               UpdateExpression='SET #h = :h', ExpressionAttributeNames={'#h': 'Public handle'},
+                               ExpressionAttributeValues={':h': 'abc23456'})
+    assert _body(lambda_handler(_event(), ''))['badges'] == ['new_user', 'joined_leaderboard']

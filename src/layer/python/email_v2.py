@@ -26,7 +26,7 @@ HANZI = "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', s
 HANZI_TC = "'PingFang TC', 'Hiragino Sans CNS', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif"
 
 # Rarest first; the email shows up to three.
-BADGE_RARITY = ['founding_tester', 'first_stroke_order', 'first_sentence', 'first_quiz', 'new_user']
+BADGE_RARITY = ['founding_tester', 'first_stroke_order', 'first_sentence', 'first_quiz', 'joined_leaderboard', 'new_user']
 # Words in the email, in English and for immersion (中文) mode. The Chinese is
 # the site's own wording (vocab-frontend-vue v2/src/locales/cn.js) where the
 # site has the same label (Emily, 2026-11-29).
@@ -85,6 +85,7 @@ BADGE_NAMES = {
         'first_sentence': 'First sentence',
         'first_quiz': 'First quiz',
         'new_user': 'New learner',
+        'joined_leaderboard': 'On the leaderboard',
     },
     'cn': {
         'founding_tester': '首批测试者',
@@ -92,6 +93,7 @@ BADGE_NAMES = {
         'first_sentence': '第一个句子',
         'first_quiz': '第一次测验',
         'new_user': '新学员',
+        'joined_leaderboard': '登上排行榜',
     },
 }
 

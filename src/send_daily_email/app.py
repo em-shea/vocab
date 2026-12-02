@@ -204,7 +204,7 @@ def assemble_v2_content(user, todays_words, announcement, ranks):
 
     items = progress_service.activity_items(table, user.user_id)
     streak = streak_service.get_streak(items) if items else None
-    badges = public_profile_service.badges({'Founding tester': user.founding_tester}, items,
+    badges = public_profile_service.badges({'Founding tester': user.founding_tester, 'Public handle': user.public_handle}, items,
                                            streak['best'] if streak else 0)
     on_board = bool(user.public_profile and user.public_handle)
     rank = (ranks or {}).get('ranks', {}).get(user.public_handle) if on_board else None
