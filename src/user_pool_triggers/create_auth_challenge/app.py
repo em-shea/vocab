@@ -3,6 +3,7 @@ import jwt
 import time
 import uuid
 import boto3
+import secrets
 import urllib.parse
 
 import email_v2
@@ -26,8 +27,9 @@ def lambda_handler(event, context):
     if (not session) or len(session) == 0:
         secret_login_code = generate_login_code(event)
         try:
-            email_content = assemble_email_contents(secret_login_code)
-            send_notification_email(user_email, email_content)
+            short_code = short_code_of(secret_login_code)
+            email_content = assemble_email_contents(secret_login_code, short_code)
+            send_notification_email(user_email, email_content, short_code)
         except Exception as e:
             print(f"Error: Failed to send sign-in code - { user_email }.")
             print(e)
@@ -67,6 +69,15 @@ def generate_login_code(event):
     key = os.environ['OTP_SECRET_KEY']
     issued_at = int(time.time())
 
+    # The 6-digit code is for typing by hand. An app added to an iPhone's Home
+    # Screen keeps its own storage, apart from Safari, and emailed links always
+    # open in Safari or the mail app's browser, so the link can never finish a
+    # sign-in the installed app started. Typing the code into the app can.
+    # It rides inside the signed token, so a retry that reuses the token (see
+    # above) reuses the code, and verify_auth_challenge_response reads it back
+    # from the token. Three wrong tries end the session (define_auth_challenge).
+    short_code = f"{secrets.randbelow(10**6):06d}"
+
     # The payload was previously just {'u': username}, which is constant per user:
     # every sign-in produced the identical code, and with no exp claim that code
     # stayed valid forever. The nonce makes each code single-use in practice and
@@ -76,7 +87,8 @@ def generate_login_code(event):
         'u' : username,
         'iat': issued_at,
         'exp': issued_at + OTP_TTL_SECONDS,
-        'jti': str(uuid.uuid4())
+        'jti': str(uuid.uuid4()),
+        'c': short_code
         }, key, algorithm="HS256")
 
     # Deliberately not logged - this is the secret the user receives by email
@@ -88,7 +100,13 @@ SITES = {
 }
 
 
-def assemble_email_contents(secret_login_code):
+def short_code_of(secret_login_code):
+    """The 6-digit code carried in a sign-in token this Lambda signed."""
+    claims = jwt.decode(secret_login_code, os.environ['OTP_SECRET_KEY'], algorithms=["HS256"])
+    return claims['c']
+
+
+def assemble_email_contents(secret_login_code, short_code):
     """The sign-in email, in the daily email's look (email_v2)."""
     site = SITES[os.environ["STAGE"]]
     login_link = site + '/verification?code=' + urllib.parse.quote(secret_login_code, safe='')
@@ -96,7 +114,11 @@ def assemble_email_contents(secret_login_code):
     inner = (
         email_v2.heading('Sign in to Haohaotiantian')
         + f'<p style="margin: 16px 0 0;">{email_v2._button(login_link, "Sign in", bg=email_v2.RED, fg=email_v2.WHITE)}</p>'
-        + email_v2.paragraph('This link expires in 3 minutes.', muted=True, size=14, top=16)
+        + email_v2.paragraph('Or type this code into the Haohaotiantian app:', top=20)
+        + email_v2.paragraph(
+            email_v2.esc(short_code), size=32, top=8,
+            extra=" font-family: 'Courier New', Courier, monospace; font-weight: bold; letter-spacing: 6px;")
+        + email_v2.paragraph('The link and code expire in 10 minutes.', muted=True, size=14, top=16)
         + email_v2.paragraph(
             f'Link expired? <a href="{email_v2.esc(site + "/signin")}" style="color: {email_v2.RED};">Get a new one</a>.',
             muted=True, size=14, top=4)
@@ -104,9 +126,11 @@ def assemble_email_contents(secret_login_code):
     )
     return email_v2.simple_email(site, 'Sign in to Haohaotiantian', [email_v2.card(inner)])
 
-def send_notification_email(user_email, email_content):
+def send_notification_email(user_email, email_content, short_code):
 
-    subject_line = "Your Haohaotiantian sign-in link"
+    # The code in the subject shows in the phone's notification, so it can be
+    # typed into the app without opening the email.
+    subject_line = f"Your Haohaotiantian sign-in code is {short_code}"
     return send_html_email(
         ses_client,
         "Haohaotiantian <signin@haohaotiantian.com>",

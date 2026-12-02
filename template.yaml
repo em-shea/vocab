@@ -1270,6 +1270,10 @@ Resources:
       UserPoolId: !Ref UserPool
       ExplicitAuthFlows:
         - CUSTOM_AUTH_FLOW_ONLY
+      # Minutes a sign-in may wait for its emailed code (default 3). Matches the
+      # code's own 10-minute expiry, since typing the code means leaving the app
+      # for the mail app and coming back.
+      AuthSessionValidity: 10
 
 ####################################################################################################
 # CloudWatch Logs & Alarms
