@@ -39,6 +39,7 @@ def addresses_to_unsubscribe(notification):
 
     if kind == 'Bounce':
         bounce = notification.get('bounce', {})
+        log_bounce(notification, bounce)
         if bounce.get('bounceType') != 'Permanent':
             print(f"Ignoring {bounce.get('bounceType')} bounce.")
             return []
@@ -50,6 +51,31 @@ def addresses_to_unsubscribe(notification):
         return []
 
     return [r['emailAddress'].strip().lower() for r in recipients if r.get('emailAddress')]
+
+
+def log_bounce(notification, bounce):
+    """Logs why mail bounced: the bounce type and the receiving server's reply.
+
+    Without this a bounce was only ever "skipping" or "unsubscribed", with no
+    way to tell a blocked sending IP from a full mailbox (Comcast rejected
+    sign-in emails on 2026-12-03 and the reason was lost). The address is left
+    out; its domain is enough to spot a provider-wide problem.
+    """
+    mail = notification.get('mail', {})
+    for r in bounce.get('bouncedRecipients', []):
+        domain = (r.get('emailAddress') or '').rsplit('@', 1)[-1]
+        print(json.dumps({
+            'bounce': bounce.get('bounceType'),
+            'subType': bounce.get('bounceSubType'),
+            'domain': domain,
+            'status': r.get('status'),
+            'action': r.get('action'),
+            'diagnosticCode': r.get('diagnosticCode'),
+            'reportingMTA': bounce.get('reportingMTA'),
+            'remoteMtaIp': bounce.get('remoteMtaIp'),
+            'sourceIp': mail.get('sourceIp'),
+            'source': mail.get('source'),
+        }))
 
 
 def unsubscribe_address(email, why):

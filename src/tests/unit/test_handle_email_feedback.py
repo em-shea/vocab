@@ -45,6 +45,26 @@ def test_permanent_bounce_is_unsubscribed_and_lowercased():
     assert app.addresses_to_unsubscribe(_bounce("Permanent")) == ["bad@example.com"]
 
 
+def test_bounce_reason_is_logged_without_the_address(capsys):
+    notification = {
+        "notificationType": "Bounce",
+        "mail": {"sourceIp": "1.2.3.4", "source": "signin@haohaotiantian.com"},
+        "bounce": {
+            "bounceType": "Permanent", "bounceSubType": "General",
+            "bouncedRecipients": [{
+                "emailAddress": "someone@comcast.net", "status": "5.7.1",
+                "action": "failed", "diagnosticCode": "smtp; 554 5.7.1 blocked",
+            }],
+        },
+    }
+    app.addresses_to_unsubscribe(notification)
+    logged = json.loads(capsys.readouterr().out.strip().splitlines()[0])
+    assert logged["diagnosticCode"] == "smtp; 554 5.7.1 blocked"
+    assert logged["domain"] == "comcast.net"
+    assert logged["subType"] == "General"
+    assert "someone" not in json.dumps(logged)
+
+
 def test_transient_bounce_is_ignored():
     assert app.addresses_to_unsubscribe(_bounce("Transient")) == []
 
