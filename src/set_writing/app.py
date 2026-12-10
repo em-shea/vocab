@@ -4,6 +4,7 @@ import boto3
 from datetime import datetime, timedelta, timezone
 
 import api_response
+import public_profile_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
@@ -40,6 +41,7 @@ def lambda_handler(event, context):
         print(e)
         return api_response.response(502, "Failed to save writing practice.")
 
+    _update_leaderboard_row(cognito_id)
     return api_response.response(200, "Successfully saved writing practice.", {"date": date})
 
 
@@ -71,3 +73,12 @@ def save_writing(cognito_id, body, date):
             'Character set': body.get('character_set', ''),
         }
     )
+
+
+def _update_leaderboard_row(cognito_id):
+    """Show this person's new ranking at once (2026-12-10). Never fails the save."""
+    try:
+        public_profile_service.update_my_row(table, cognito_id)
+    except Exception as e:
+        print(f"Warning: leaderboard row not updated - {cognito_id}.")
+        print(e)

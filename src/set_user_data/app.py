@@ -3,6 +3,8 @@ import json
 import boto3
 from boto3.dynamodb.conditions import Key
 
+import public_profile_service
+
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
 # For a given user (requires sign-in), update user metadata
@@ -39,6 +41,14 @@ def lambda_handler(event, context):
         print(f"Error: Failed to update user data - {cognito_user_id}.")
         print(e)
         return error_message
+
+    # A new profile name shows on the leaderboard at once (2026-12-10).
+    if 'user_alias' in body:
+        try:
+            public_profile_service.update_my_row(table, cognito_user_id)
+        except Exception as e:
+            print(f"Warning: leaderboard row not updated - {cognito_user_id}.")
+            print(e)
 
     return {
             'statusCode': 200,

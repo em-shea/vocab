@@ -655,6 +655,8 @@ Resources:
       MemorySize: 128
       Timeout: 30
       Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
         - DynamoDBWritePolicy:
            TableName: !Ref DynamoDBTable
       Environment:

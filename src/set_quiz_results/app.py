@@ -5,6 +5,7 @@ import datetime
 from boto3.dynamodb.conditions import Key
 
 import api_response
+import public_profile_service
 import ksuid_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
@@ -29,6 +30,7 @@ def lambda_handler(event, context):
         print(e)
         return api_response.response(502, f"Failed to put quiz results record.")
 
+    _update_leaderboard_row(cognito_id)
     return api_response.response(200, f"Successfully put quiz results record.")
 
 def generate_quiz_id():
@@ -54,3 +56,12 @@ def put_quiz_result(cognito_id, body, date):
 
     response = table.put_item(Item = data)
     return response
+
+
+def _update_leaderboard_row(cognito_id):
+    """Show this person's new ranking at once (2026-12-10). Never fails the save."""
+    try:
+        public_profile_service.update_my_row(table, cognito_id)
+    except Exception as e:
+        print(f"Warning: leaderboard row not updated - {cognito_id}.")
+        print(e)

@@ -4,6 +4,7 @@ import boto3
 from datetime import datetime, timedelta, timezone
 
 import api_response
+import public_profile_service
 import ksuid_service
 
 # Add sentence_service
@@ -44,6 +45,7 @@ def lambda_handler(event, context):
         return api_response.response(502, f"Failed to save sentence.")
 
     # The id is returned so a client that sent none can update the same sentence later.
+    _update_leaderboard_row(cognito_id)
     return api_response.response(200, f"Successfully saved sentence.", {"sentence_id": body["sentence_id"], "date": date})
 
 def sentence_date(value, today):
@@ -82,3 +84,12 @@ def update_sentence(cognito_id, body, date):
             }
         )
     return response
+
+
+def _update_leaderboard_row(cognito_id):
+    """Show this person's new ranking at once (2026-12-10). Never fails the save."""
+    try:
+        public_profile_service.update_my_row(table, cognito_id)
+    except Exception as e:
+        print(f"Warning: leaderboard row not updated - {cognito_id}.")
+        print(e)

@@ -154,7 +154,8 @@ def test_leaderboard_is_served_from_the_cache(dynamodb_table):
         svc.set_public(dynamodb_table, uid, True)
     _act(dynamodb_table, 'a', TODAY)
     first = svc.get_leaderboard(dynamodb_table, TODAY, now)
-    assert [e['week']['active_days'] for e in first['entries']] == [1, 0]
+    # b hasn't practiced, so isn't listed (2026-12-10)
+    assert [e['week']['active_days'] for e in first['entries']] == [1]
     cached = dynamodb_table.get_item(Key=svc.CACHE_KEY)['Item']
     assert cached['Day'] == '2026-11-25'
 
@@ -168,3 +169,25 @@ def test_leaderboard_is_served_from_the_cache(dynamodb_table):
     assert [e['week']['active_days'] for e in later['entries']] == [2, 1]
     tomorrow = svc.get_leaderboard(dynamodb_table, TODAY + timedelta(days=1), now + timedelta(hours=13))
     assert tomorrow['today'] == '2026-11-26'
+
+
+
+def test_saving_practice_updates_your_own_row_at_once(dynamodb_table):
+    """You see your new ranking straight away; others wait for the schedule (2026-12-10)."""
+    from datetime import datetime, timezone
+    now = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
+    for uid in ('a', 'b', 'c'):
+        _user(dynamodb_table, uid)
+        svc.set_public(dynamodb_table, uid, True)
+    _act(dynamodb_table, 'a', TODAY)
+    svc.get_leaderboard(dynamodb_table, TODAY, now)          # cache built: only a
+    _act(dynamodb_table, 'b', TODAY)
+    _act(dynamodb_table, 'b', TODAY - timedelta(days=1))
+    _act(dynamodb_table, 'c', TODAY)                          # not saved through the API
+    assert svc.update_my_row(dynamodb_table, 'b', TODAY)
+    board = svc.get_leaderboard(dynamodb_table, TODAY, now)
+    ranks = {e['handle']: e['rank'] for e in board['entries']}
+    b_handle = dynamodb_table.get_item(Key={'PK': 'USER#b', 'SK': 'USER#b'})['Item']['Public handle']
+    assert ranks[b_handle] == 1 and len(ranks) == 2
+    # No cache for today: nothing to update.
+    assert not svc.update_my_row(dynamodb_table, 'b', TODAY + timedelta(days=1))
