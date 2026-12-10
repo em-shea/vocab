@@ -220,8 +220,8 @@ def test_no_announcement_for_people_who_switched_news_off():
     assert 'Things changed.' not in off
     on = email_v2.build(SITE, TODAY, _user(), [card], '#', announcement=ann)
     # Each announcement says how to switch news off (Emily, 2026-12-10).
-    assert 'Things changed.' in on and 'Turn off new feature news' in on
+    assert 'Things changed.' in on and 'Turn off product announcements' in on
     assert '/profile-settings?from=email&amp;c=launch#news' in on and 'link:news_off' in on
     cn = email_v2.build(SITE, TODAY, _user(language_preference='cn'), [card], '#', announcement=ann, lang='cn')
-    assert '不再接收新功能通知' in cn
+    assert '不再接收产品公告' in cn
 
