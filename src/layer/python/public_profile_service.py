@@ -18,6 +18,7 @@ out on read from activity, so
 there is nothing else to store. The one exception:
 'Founding tester' on the user item, set only by scripts/grant_founding_tester.py.
 """
+import json
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -204,7 +205,44 @@ def email_ranks(table, today=None):
             'ranks': {r['handle']: i for i, r in enumerate(ranked, 1)}}
 
 
-def get_leaderboard(table, today=None):
+# The leaderboard is built from every public user's activity (everyone since
+# 2026-12-10), so it is cached as one item instead of being rebuilt per visit.
+# GetLeaderboard rebuilds it on a schedule (every 15 minutes) and a visit only
+# reads it; a visit rebuilds only if the cache is missing, from another UTC day
+# (a new day can start a new week) or older than CACHE_MAX_AGE.
+CACHE_KEY = {'PK': 'CACHE#LEADERBOARD', 'SK': 'CACHE#LEADERBOARD'}
+CACHE_MAX_AGE = timedelta(hours=1)
+
+
+def refresh_leaderboard(table, today=None, now=None):
+    """Build the leaderboard and store it as the cache item. Writes only that item."""
+    now = now or datetime.now(timezone.utc)
+    today = today or now.date()
+    board = build_leaderboard(table, today)
+    table.put_item(Item={**CACHE_KEY, 'Day': today.isoformat(), 'Built at': now.isoformat(),
+                         'Board': json.dumps(board, ensure_ascii=False)})
+    return board
+
+
+def get_leaderboard(table, today=None, now=None):
+    """This week's leaderboard, from the cache when it is fresh enough."""
+    now = now or datetime.now(timezone.utc)
+    today = today or now.date()
+    cached = table.get_item(Key=CACHE_KEY).get('Item')
+    if cached and cached.get('Day') == today.isoformat():
+        try:
+            if now - datetime.fromisoformat(cached['Built at']) <= CACHE_MAX_AGE:
+                return json.loads(cached['Board'])
+        except (KeyError, ValueError):
+            pass
+    try:
+        return refresh_leaderboard(table, today, now)
+    except table.meta.client.exceptions.ClientError:
+        # No write access or a throttle: still answer, just uncached.
+        return build_leaderboard(table, today)
+
+
+def build_leaderboard(table, today=None):
     """Every public profile ranked for this week (Monday to today, UTC): active
     days, then activities, then current streak. Also last week's top 3
     (Monday to Sunday before), for showing on Mondays. Read-only."""

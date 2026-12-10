@@ -143,3 +143,28 @@ def test_email_ranks_skip_people_who_have_not_practised(dynamodb_table):
     assert this['week'] == 'this' and sorted(this['ranks'].values()) == [1, 2]
     monday = svc.email_ranks(dynamodb_table, date(2026, 11, 23))
     assert monday['week'] == 'last' and list(monday['ranks'].values()) == [1]
+
+
+def test_leaderboard_is_served_from_the_cache(dynamodb_table):
+    """Built once, then read from CACHE#LEADERBOARD (2026-12-10)."""
+    from datetime import datetime, timezone
+    now = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
+    for uid in ('a', 'b'):
+        _user(dynamodb_table, uid)
+        svc.set_public(dynamodb_table, uid, True)
+    _act(dynamodb_table, 'a', TODAY)
+    first = svc.get_leaderboard(dynamodb_table, TODAY, now)
+    assert [e['week']['active_days'] for e in first['entries']] == [1, 0]
+    cached = dynamodb_table.get_item(Key=svc.CACHE_KEY)['Item']
+    assert cached['Day'] == '2026-11-25'
+
+    # New activity doesn't show until the cache is rebuilt...
+    _act(dynamodb_table, 'b', TODAY)
+    _act(dynamodb_table, 'b', TODAY - timedelta(days=1))
+    assert svc.get_leaderboard(dynamodb_table, TODAY, now + timedelta(minutes=30)) == first
+    # ...by the schedule, or after an hour, or on a new day.
+    board_handler({'source': 'aws.events'}, '')
+    later = svc.get_leaderboard(dynamodb_table, TODAY, now + timedelta(hours=2))
+    assert [e['week']['active_days'] for e in later['entries']] == [2, 1]
+    tomorrow = svc.get_leaderboard(dynamodb_table, TODAY + timedelta(days=1), now + timedelta(hours=13))
+    assert tomorrow['today'] == '2026-11-26'
