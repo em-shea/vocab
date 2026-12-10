@@ -1,4 +1,6 @@
 import os
+import json
+import random
 import boto3
 
 import vocab_list_service
@@ -19,6 +21,17 @@ table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(o
 #                         token claims rather than the body.
 
 
+# Every new user starts with a profile name picked at random from the same 101
+# names the profile settings offer; they can change it there (Emily, 2026-12-10).
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'profile_names.json'), encoding='utf-8') as _fh:
+    PROFILE_NAMES = json.load(_fh)
+
+
+def random_profile_name():
+    """{'character', 'pinyin'} for a new user's starting profile name."""
+    return random.choice(PROFILE_NAMES)
+
+
 class UserAlreadyExists(Exception):
     """Raised when sign-up is attempted for a user that already exists."""
 
@@ -29,6 +42,7 @@ def create_user(date, cognito_id, email_address, character_set_preference):
     The condition expression is what makes the public sign-up path safe: a caller
     supplying someone else's cognito_id cannot overwrite that user's record.
     """
+    name = random_profile_name()
     try:
         return table.put_item(
             Item = {
@@ -38,8 +52,8 @@ def create_user(date, cognito_id, email_address, character_set_preference):
                     'Date created': date,
                     'Last login': date,
                     'Character set preference': character_set_preference,
-                    'User alias': "Not set",
-                    'User alias pinyin': "Not set",
+                    'User alias': name['character'],
+                    'User alias pinyin': name['pinyin'],
                     'User alias emoji': "Not set",
                     'GSI1PK': "USER",
                     'GSI1SK': "USER#" + cognito_id

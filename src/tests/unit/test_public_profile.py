@@ -72,9 +72,8 @@ def test_badges():
     assert svc.badges({}, items, 7) == ['new_user', 'first_quiz', 'first_stroke_order']
     assert svc.badges({}, [], 100) == ['new_user']
     assert svc.badges({'Founding tester': True}, [], 0) == ['founding_tester', 'new_user']
-    # Joined the leaderboard once (handle kept even if they switch it off).
-    assert svc.badges({'Public handle': 'abc23456'}, [], 0) == ['new_user', 'joined_leaderboard']
-    assert svc.badges({'Public handle': None}, [], 0) == ['new_user']
+    # On the leaderboard was dropped when everyone joined it (Emily, 2026-12-10).
+    assert svc.badges({'Public handle': 'abc23456'}, [], 0) == ['new_user']
 
 
 def test_week_counts_monday_to_today_only():
