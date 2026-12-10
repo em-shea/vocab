@@ -1,6 +1,8 @@
 """Opt-in public profiles, badges and the weekly leaderboard (Emily, 2026-11-25).
 
-Nothing is public unless the user switches it on in profile settings.
+Everyone is public from sign-up (Emily, 2026-12-10; it was opt-in before):
+set_subscriptions calls set_public(True), and scripts/make_everyone_public.py
+switched on everyone who signed up earlier. There is no switch in the app.
 
 Items written (new, nothing existing is replaced or deleted):
 - On the user item (PK = SK = USER#<sub>): 'Public profile' (bool) and
@@ -12,7 +14,7 @@ Items written (new, nothing existing is replaced or deleted):
 
 What a public page shows: profile name (the chosen name, never the email), the
 month they joined, streak, badges and this week's activity. Badges are worked
-out on read from activity (and 'Public handle' for joined_leaderboard), so
+out on read from activity, so
 there is nothing else to store. The one exception:
 'Founding tester' on the user item, set only by scripts/grant_founding_tester.py.
 """
@@ -33,7 +35,6 @@ LEADERBOARD_SIZE = 50
 BADGES = [
     'founding_tester',
     'new_user',
-    'joined_leaderboard',
     'first_quiz',
     'first_sentence',
     'first_stroke_order',
@@ -104,9 +105,6 @@ def badges(user_item, items, best_streak):
         'founding_tester': bool(user_item.get('Founding tester')),
         # Automatic: everyone with an account has it.
         'new_user': True,
-        # 'Public handle' is set the first time the public profile is switched
-        # on and kept, so the badge stays if they later switch it off (Emily, 2026-12-01).
-        'joined_leaderboard': bool(user_item.get('Public handle')),
         'first_quiz': 'quiz' in kinds,
         'first_sentence': 'sentence' in kinds,
         'first_stroke_order': 'writing' in kinds,

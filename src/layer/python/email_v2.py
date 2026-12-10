@@ -26,7 +26,7 @@ HANZI = "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', s
 HANZI_TC = "'PingFang TC', 'Hiragino Sans CNS', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif"
 
 # Rarest first; the email shows up to three.
-BADGE_RARITY = ['founding_tester', 'first_stroke_order', 'first_sentence', 'first_quiz', 'joined_leaderboard', 'new_user']
+BADGE_RARITY = ['founding_tester', 'first_stroke_order', 'first_sentence', 'first_quiz', 'new_user']
 # Words in the email, in English and for immersion (中文) mode. The Chinese is
 # the site's own wording (vocab-frontend-vue v2/src/locales/cn.js) where the
 # site has the same label (Emily, 2026-11-29).
@@ -42,6 +42,7 @@ TEXT = {
         'rank_last': 'Last week: {nth}',
         'leaderboard': 'Weekly leaderboard',
         'join': 'Join the weekly leaderboard',
+        'news_off': 'Turn off product announcements',
         'start_title': 'Create your profile',
         'start_body': 'Sign in to keep a daily streak, earn badges and join the weekly leaderboard.',
         'start_button': 'Sign in',
@@ -64,6 +65,7 @@ TEXT = {
         'rank_last': '上周排名：第 {n} 名',
         'leaderboard': '每周排行榜',
         'join': '加入排行榜',
+        'news_off': '不再接收产品公告',
         'start_title': '创建你的个人资料',
         'start_body': '登录后即可记录连续学习天数、获得徽章并加入每周排行榜。',
         'start_button': '登录',
@@ -85,7 +87,6 @@ BADGE_NAMES = {
         'first_sentence': 'First sentence',
         'first_quiz': 'First quiz',
         'new_user': 'New learner',
-        'joined_leaderboard': 'On the leaderboard',
     },
     'cn': {
         'founding_tester': '首批测试者',
@@ -93,7 +94,6 @@ BADGE_NAMES = {
         'first_sentence': '第一个句子',
         'first_quiz': '第一次测验',
         'new_user': '新学员',
-        'joined_leaderboard': '登上排行榜',
     },
 }
 
@@ -188,6 +188,9 @@ def announcement_for(announcement, user, today):
     before today when that isn't set. No known join date counts as existing."""
     if not announcement:
         return None
+    # Switched off in profile settings (Emily, 2026-12-10).
+    if getattr(user, 'feature_updates', True) is False:
+        return None
     cutoff = announcement.get('existing_before') or today.isoformat()
     joined = joined_on(user)
     if joined is None or joined < cutoff:
@@ -198,7 +201,7 @@ def announcement_for(announcement, user, today):
     return {'campaign': announcement.get('campaign'), **new}
 
 
-def announcement_card(site, announcement):
+def announcement_card(site, announcement, lang='en'):
     """announcement: {'title', 'message', 'button_text', 'button_url', 'campaign'}
     from the day's S3 JSON. Only 'message' is required."""
     if not announcement or not announcement.get('message'):
@@ -220,6 +223,7 @@ def announcement_card(site, announcement):
       {title_html}
       <p style="margin: 0; font-family: {SANS}; font-size: 15px; line-height: 1.5; color: {WHITE};">{esc(announcement['message'])}</p>
       {button}
+      <p style="margin: 14px 0 0; font-family: {SANS}; font-size: 12px;"><a href="{esc(tag(site + '/profile-settings#news', campaign))}"{_link_tag('news_off')} style="color: {WHITE}; text-decoration: underline;">{esc(TEXT[lang]['news_off'])}</a></p>
     </td>
   </tr></table>
 </td></tr>'''
@@ -267,7 +271,7 @@ def streak_card(site, streak, rank, lang='en', on_board=False, rank_week='this')
                      + f'</td><td align="right" style="padding-top: 10px; font-family: {SANS}; font-size: 14px;">'
                      f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('leaderboard')} style="color: {PAPER}; font-weight: bold; text-decoration: underline;">{esc(text["leaderboard"])}&nbsp;&rarr;</a>')
     else:
-        rank_line = (f'<a href="{esc(tag(site + "/profile-settings#public"))}"{_link_tag('join_leaderboard')} style="color: {PAPER}; font-weight: bold; text-decoration: underline;">'
+        rank_line = (f'<a href="{esc(tag(site + "/leaderboard"))}"{_link_tag('join_leaderboard')} style="color: {PAPER}; font-weight: bold; text-decoration: underline;">'
                      f'{esc(text["join"])}&nbsp;&rarr;</a>')
     # Buffer days only here; the best streak moved to the profile card (Emily, 2026-11-29).
     buffer_line = text['buffer'].format(n=streak.get('buffer') or 0)
@@ -406,7 +410,7 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
         return None
     body = ''.join([
         header(site, today, lang),
-        announcement_card(site, announcement_for(announcement, user, today)),
+        announcement_card(site, announcement_for(announcement, user, today), lang),
         streak_card(site, streak, rank, lang, on_board, rank_week),
         ''.join(word_cards),
         profile_card(site, user, badges, streak, lang),
