@@ -65,7 +65,7 @@ def lambda_handler(event, context):
             return
         
         print('Send emails here')
-        # EMAIL_DESIGN 'v2' is the redesign (email_v2.py); staging only until cutover.
+        # EMAIL_DESIGN 'v2' is the redesign (email_v2.py), on both stages since cutover.
         v2 = os.environ.get('EMAIL_DESIGN') == 'v2'
         if v2:
             announcement_data = get_announcement_data()
