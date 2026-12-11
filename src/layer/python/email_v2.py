@@ -40,8 +40,8 @@ TEXT = {
         'best': 'Best streak: {n} {days}',
         'rank': 'Weekly rank: {nth}',
         'rank_last': 'Last week: {nth}',
-        'leaderboard': 'Weekly leaderboard',
-        'join': 'Join the weekly leaderboard',
+        'leaderboard': 'Leaderboard',
+        'join': 'Join the leaderboard',
         'news_off': 'Turn off product announcements',  # one-off news emails only (news_opt_out)
         'start_title': 'Create your profile',
         'start_body': 'Sign in to keep a daily streak, earn badges and join the weekly leaderboard.',
@@ -64,7 +64,7 @@ TEXT = {
         'best': '最长连续：{n} 天',
         'rank': '本周排名：第 {n} 名',
         'rank_last': '上周排名：第 {n} 名',
-        'leaderboard': '每周排行榜',
+        'leaderboard': '排行榜',
         'join': '加入排行榜',
         'news_off': '不再接收产品公告',
         'start_title': '创建你的个人资料',
@@ -180,23 +180,31 @@ def joined_on(user):
     return min(days) if days else None
 
 
-def announcement_for(announcement, user, today):
+def announcement_for(announcement, user, today, lang='en'):
     """Which announcement this person sees. Only people who were already
     subscribed get the main one (e.g. "A new look"); anyone newer gets
     announcement['for_new'] instead, an introduction to the features, or
     nothing if there isn't one (Emily, 2026-11-30). 'Already subscribed'
     means joined before announcement['existing_before'] (YYYY-MM-DD), or
-    before today when that isn't set. No known join date counts as existing."""
+    before today when that isn't set. No known join date counts as existing.
+
+    In 中文 mode, a 'cn' block ({title, message, button_text}) inside the
+    announcement or its for_new replaces those fields; without one the English
+    shows (Emily, 2026-12-11)."""
     if not announcement:
         return None
     cutoff = announcement.get('existing_before') or today.isoformat()
     joined = joined_on(user)
     if joined is None or joined < cutoff:
-        return announcement
-    new = announcement.get('for_new')
-    if not new or not new.get('message'):
-        return None
-    return {'campaign': announcement.get('campaign'), **new}
+        chosen = announcement
+    else:
+        new = announcement.get('for_new')
+        if not new or not new.get('message'):
+            return None
+        chosen = {'campaign': announcement.get('campaign'), **new}
+    if lang == 'cn' and isinstance(chosen.get('cn'), dict):
+        chosen = {**chosen, **{k: v for k, v in chosen['cn'].items() if v}}
+    return chosen
 
 
 def wants_news(user):
@@ -400,8 +408,16 @@ def footer(site, unsubscribe_link, lang='en'):
     return f'''
 <tr><td class="muted-text" align="center" style="padding: 28px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
   <p style="margin: 0;">{esc(text['tagline'])} <a href="{esc(tag(site + '/'))}"{_link_tag('footer_site')} style="color: {RED};">haohaotiantian.com</a></p>
-  <p style="margin: 0;"><a href="{esc(tag(site + '/profile'))}"{_link_tag('footer_profile')} style="color: {RED};">{esc(text['profile'])}</a> · <a href="{esc(tag(site + '/manage-lists'))}"{_link_tag('manage_lists')} style="color: {RED};">{esc(text['manage'])}</a> · <a ses:no-track href="{esc(unsubscribe_link)}" style="color: {RED};">{esc(text['unsubscribe'])}</a></p>
+  <p style="margin: 0;"><a href="{esc(tag(site + '/profile'))}"{_link_tag('footer_profile')} style="color: {RED};">{esc(text['profile'])}</a> · <a href="{esc(tag(site + '/manage-lists'))}"{_link_tag('manage_lists')} style="color: {RED};">{esc(text['manage'])}</a> · <a ses:no-track href="{esc(unsubscribe_link)}" style="color: {RED};">{esc(text['unsubscribe'])}</a></p>{_english_link(site) if lang == 'cn' else ''}
 </td></tr>'''
+
+
+def _english_link(site):
+    """In 中文 emails, a way back in English for anyone who chose 中文 by
+    accident (Emily, 2026-12-11). The site saves English to the account
+    (?keep=1), so the emails change too; signing in may come first."""
+    return (f'\n  <p lang="en" style="margin: 8px 0 0;"><a href="{esc(tag(site + "/profile?lang=en&keep=1"))}"'
+            f'{_link_tag("switch_to_english")} style="color: {RED};">Switch these emails to English</a></p>')
 
 
 def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
@@ -417,7 +433,7 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
         return None
     body = ''.join([
         header(site, today, lang),
-        announcement_card(site, announcement_for(announcement, user, today)),
+        announcement_card(site, announcement_for(announcement, user, today, lang)),
         streak_card(site, streak, rank, lang, on_board, rank_week),
         ''.join(word_cards),
         profile_card(site, user, badges, streak, lang),
