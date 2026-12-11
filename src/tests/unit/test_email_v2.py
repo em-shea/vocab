@@ -73,7 +73,7 @@ def test_no_streak_card_without_practice_and_join_prompt_without_rank():
     assert 'Create your profile' in plain and 'avatar.png' not in plain
     assert '/signin?email=a%40example.com&amp;next=%2Fprofile&amp;from=email' in plain
     joined = email_v2.build(SITE, TODAY, _user(), [card], '#', streak=STREAK, rank=None, badges=['new_user'])
-    assert 'Join the weekly leaderboard' in joined
+    assert 'Join the leaderboard' in joined
 
 
 def test_no_cards_no_email():
@@ -181,12 +181,12 @@ def test_rank_lines():
     assert '上周排名：第 2 名' in email_v2.streak_card(SITE, STREAK, 2, 'cn', True, 'last')
     # on the board but no practice that week: no rank, just the leaderboard link
     card = email_v2.streak_card(SITE, STREAK, None, on_board=True)
-    assert 'Weekly rank' not in card and 'Join' not in card and 'Weekly leaderboard' in card
+    assert 'Weekly rank' not in card and 'Join' not in card and '>Leaderboard&nbsp;' in card
     assert '>Practice now</a>' in card and 'link:practice_now' in card
     zero = email_v2.streak_card(SITE, {**STREAK, 'current': 0}, None, 'cn', True)
     assert '开始新的连续' in zero and '连续 0 天' not in zero and '现在练习' in zero
     assert 'Start a new streak today' in email_v2.streak_card(SITE, {**STREAK, 'current': 0}, None)
-    assert 'Join the weekly leaderboard' in email_v2.streak_card(SITE, STREAK, None)
+    assert 'Join the leaderboard' in email_v2.streak_card(SITE, STREAK, None)
     assert email_v2.streak_card(SITE, STREAK, 1).count('<td style="padding-right: 5px;">') == 7
 
 
