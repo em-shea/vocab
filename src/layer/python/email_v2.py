@@ -180,23 +180,31 @@ def joined_on(user):
     return min(days) if days else None
 
 
-def announcement_for(announcement, user, today):
+def announcement_for(announcement, user, today, lang='en'):
     """Which announcement this person sees. Only people who were already
     subscribed get the main one (e.g. "A new look"); anyone newer gets
     announcement['for_new'] instead, an introduction to the features, or
     nothing if there isn't one (Emily, 2026-11-30). 'Already subscribed'
     means joined before announcement['existing_before'] (YYYY-MM-DD), or
-    before today when that isn't set. No known join date counts as existing."""
+    before today when that isn't set. No known join date counts as existing.
+
+    In 中文 mode, a 'cn' block ({title, message, button_text}) inside the
+    announcement or its for_new replaces those fields; without one the English
+    shows (Emily, 2026-12-11)."""
     if not announcement:
         return None
     cutoff = announcement.get('existing_before') or today.isoformat()
     joined = joined_on(user)
     if joined is None or joined < cutoff:
-        return announcement
-    new = announcement.get('for_new')
-    if not new or not new.get('message'):
-        return None
-    return {'campaign': announcement.get('campaign'), **new}
+        chosen = announcement
+    else:
+        new = announcement.get('for_new')
+        if not new or not new.get('message'):
+            return None
+        chosen = {'campaign': announcement.get('campaign'), **new}
+    if lang == 'cn' and isinstance(chosen.get('cn'), dict):
+        chosen = {**chosen, **{k: v for k, v in chosen['cn'].items() if v}}
+    return chosen
 
 
 def wants_news(user):
@@ -417,7 +425,7 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
         return None
     body = ''.join([
         header(site, today, lang),
-        announcement_card(site, announcement_for(announcement, user, today)),
+        announcement_card(site, announcement_for(announcement, user, today, lang)),
         streak_card(site, streak, rank, lang, on_board, rank_week),
         ''.join(word_cards),
         profile_card(site, user, badges, streak, lang),

@@ -21,21 +21,29 @@ WORDS = {
              'definition': 'to kill two birds with one stone; one move, two gains; to achieve two things at once'},
 }
 
+# The real launch banner (docs/announcements/new-features.json), campaign "test".
 ANNOUNCEMENT = {
-    'title': 'A new look and new ways to study',
-    'message': "Write your own sentences with each day's word, learn to write characters stroke by stroke, "
-               "and build a daily streak. There's lots more on the way.",
-    'button_text': 'Try it now',
-    'button_url': '/profile',
-    'campaign': 'test',
-    # Joined after the cutoff: the features, without "new look".
-    'for_new': {
-        'title': 'Put your daily words into practice',
-        'message': "Write your own sentences with each day's word, learn to write characters stroke by stroke, "
-                   "and build a daily streak on your profile.",
-        'button_text': 'Try it out',
-        'button_url': '/profile',
+    "title": "A new look and new ways to study",
+    "message": "Write your own sentences with each day's word, learn to write every character stroke by stroke, and keep a daily streak.",
+    "button_text": "Try it now",
+    "button_url": "/profile",
+    "campaign": "test",
+    "cn": {
+        "title": "全新改版，更多学习方式",
+        "message": "用每天的词语造句，一笔一画学写汉字，还能保持连续学习。",
+        "button_text": "马上试试"
     },
+    "for_new": {
+        "title": "Start your streak today",
+        "message": "Take a quick quiz on today's words, write a sentence, or learn to write the characters. Practice each day to build a streak and collect badges.",
+        "button_text": "Start practicing",
+        "button_url": "/profile",
+        "cn": {
+            "title": "今天就开始你的连续学习",
+            "message": "做个小测验，用今天的词语造句，或者学写汉字。每天练习，就能保持连续学习、收集徽章。",
+            "button_text": "开始练习"
+        }
+    }
 }
 
 

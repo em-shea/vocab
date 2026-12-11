@@ -222,3 +222,19 @@ def test_banner_goes_to_everyone_and_the_switch_only_stops_one_off_news():
     assert email_v2.wants_news(_user()) and not email_v2.wants_news(_user(feature_updates=False))
     line = email_v2.news_opt_out(SITE, 'cn')
     assert '不再接收产品公告' in line and SITE + '/profile-settings#news' in line
+
+
+def test_announcement_in_chinese_mode_uses_its_cn_block():
+    """中文 mode shows the cn wording; without it, the English (2026-12-11)."""
+    ann = {'title': 'A new look', 'message': 'Things changed.', 'button_text': 'Try it', 'button_url': '/profile',
+           'campaign': 'launch', 'existing_before': '2099-01-01',
+           'cn': {'title': '全新改版', 'message': '变化很多。', 'button_text': '试试'},
+           'for_new': {'title': 'Start', 'message': 'Practice.', 'button_text': 'Go', 'button_url': '/profile',
+                       'cn': {'title': '开始', 'message': '练习。', 'button_text': '去'}}}
+    cn = email_v2.announcement_for(ann, _user(), TODAY, 'cn')
+    assert (cn['title'], cn['message'], cn['button_text'], cn['button_url']) == ('全新改版', '变化很多。', '试试', '/profile')
+    assert email_v2.announcement_for(ann, _user(), TODAY)['title'] == 'A new look'
+    newer = {**ann, 'existing_before': '2000-01-01'}
+    assert email_v2.announcement_for(newer, _user(), TODAY, 'cn')['message'] == '练习。'
+    plain = {k: v for k, v in ann.items() if k != 'cn'}
+    assert email_v2.announcement_for(plain, _user(), TODAY, 'cn')['title'] == 'A new look'
