@@ -94,3 +94,8 @@ class User:
     # announcement card). On unless the learner turns them off in profile
     # settings (Emily, 2026-11-30). Any sender of those emails must check it.
     feature_updates: bool = True
+    # The daily word email. Off once the learner gets today's words as a push
+    # notification instead (the app's "Turn on" card, Emily, 2026-12-11), or
+    # by the switch in profile settings. List subscriptions stay as they are:
+    # the push notification is built from them.
+    daily_email: bool = True
