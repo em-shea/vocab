@@ -1,0 +1,14 @@
+{
+  "title": "A new look and new ways to study",
+  "message": "Write your own sentences with each day's word, learn to write every character stroke by stroke, and keep a daily streak.",
+  "button_text": "Try it now",
+  "button_url": "/profile",
+  "campaign": "launch",
+  "existing_before": "2026-12-15",
+  "for_new": {
+    "title": "Put your daily words into practice",
+    "message": "Write your own sentences with each day's word, learn to write every character stroke by stroke, and keep a daily streak.",
+    "button_text": "Try it out",
+    "button_url": "/profile"
+  }
+}
