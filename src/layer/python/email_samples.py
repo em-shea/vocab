@@ -8,6 +8,7 @@ import json
 from datetime import date
 
 import email_v2
+import example_sentences
 from models import User, Subscription
 
 LIST_ID = '1ebcad41-197a-6700-95a3-acde48001122'
@@ -16,7 +17,7 @@ TODAY = date(2026, 11, 27)
 WORDS = {
     'simplified': {'simplified': '爱护', 'traditional': '愛護', 'pinyin': 'ài hù', 'definition': 'to cherish; to take good care of'},
     'traditional': {'simplified': '龙', 'traditional': '龍', 'pinyin': 'lóng', 'definition': 'dragon'},
-    'long': {'simplified': '一举两得', 'traditional': '一舉兩得', 'pinyin': 'yī jǔ liǎng dé',
+    'long': {'simplified': '一举两得', 'traditional': '一舉兩得', 'pinyin': 'yì jǔ liǎng dé',
              'definition': 'to kill two birds with one stone; one move, two gains; to achieve two things at once'},
 }
 
@@ -68,7 +69,11 @@ def _user(alias='小陈', subs=None, language_preference='en', joined='2025-03-0
 def samples(site, announcement=ANNOUNCEMENT):
     """{name: html} for each case worth checking."""
     def card(sub, word, lang='en'):
-        return email_v2.word_card(site, sub, word, lang=lang, example={'zh': '我们要爱护环境。', 'pinyin': 'Wǒmen yào àihù huánjìng.', 'en': 'We should take care of the environment.'})
+        # Each word's own first example, in the list's character set, as the
+        # real email picks it (send_daily_email); the samples used one 爱护
+        # sentence for every word (Emily noticed, 2026-12-11).
+        examples = example_sentences.examples_for(word, sub.character_set == 'traditional')
+        return email_v2.word_card(site, sub, word, lang=lang, example=examples[0] if examples else None)
 
     def build(user, cards, **kw):
         return email_v2.build(site, TODAY, user, cards, site + '/unsub?email=sample%40example.com',
