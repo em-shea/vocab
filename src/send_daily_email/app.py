@@ -88,8 +88,7 @@ def lambda_handler(event, context):
                     if v2:
                         email_content = assemble_v2_content(user, todays_words, announcement_data, ranks)
                     else:
-                        # No news for anyone who switched it off (Emily, 2026-12-10).
-                        email_content = assemble_html_content(user, todays_words, todays_announcement if user.feature_updates else '')
+                        email_content = assemble_html_content(user, todays_words, todays_announcement)
                     if email_content is None:
                         print(f"No words for any of this user's lists today, skipping - {user.user_id}.")
                         continue

@@ -18,6 +18,7 @@ out on read from activity, so
 there is nothing else to store. The one exception:
 'Founding tester' on the user item, set only by scripts/grant_founding_tester.py.
 """
+import json
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -204,13 +205,107 @@ def email_ranks(table, today=None):
             'ranks': {r['handle']: i for i, r in enumerate(ranked, 1)}}
 
 
-def get_leaderboard(table, today=None):
+# The leaderboard is built from every public user's activity (everyone since
+# 2026-12-10), so its rows are cached in one item instead of being rebuilt per
+# visit. GetLeaderboard rebuilds the item on a schedule (every 15 minutes); a
+# visit rebuilds only if it is missing, from another UTC day (a new day can
+# start a new week) or older than CACHE_MAX_AGE. Saving practice or a new
+# profile name updates that person's own row at once (update_my_row), so you
+# see your new ranking straight away (Emily, 2026-12-10).
+CACHE_KEY = {'PK': 'CACHE#LEADERBOARD', 'SK': 'CACHE#LEADERBOARD'}
+CACHE_MAX_AGE = timedelta(hours=1)
+CACHE_MAX_BYTES = 350_000  # DynamoDB items stop at 400 KB
+
+
+def _counts(row):
+    """Rows with no activity this week or last and no current streak can't
+    place above anyone, so the cache leaves them out to stay small."""
+    return row['week']['active_days'] or row['_last_week']['active_days'] or row['streak']['current']
+
+
+def _write_cache(table, rows, today, now, version, expect=None):
+    """Store the rows as version `version`; with `expect`, only if the item is
+    still at that version (so two row updates never overwrite each other)."""
+    body = json.dumps([r for r in rows if _counts(r)], ensure_ascii=False)
+    if len(body.encode('utf-8')) > CACHE_MAX_BYTES:
+        raise ValueError('leaderboard cache too large')
+    item = {**CACHE_KEY, 'Day': today.isoformat(), 'Built at': now.isoformat(), 'Rows': body, 'Version': version}
+    if expect is None:
+        table.put_item(Item=item)
+    else:
+        table.put_item(Item=item, ConditionExpression='#v = :v',
+                       ExpressionAttributeNames={'#v': 'Version'}, ExpressionAttributeValues={':v': expect})
+
+
+def refresh_leaderboard(table, today=None, now=None):
+    """Rebuild every row and store them as the cache item. Writes only that item."""
+    now = now or datetime.now(timezone.utc)
+    today = today or now.date()
+    old = table.get_item(Key=CACHE_KEY).get('Item') or {}
+    rows = _rows(table, today)
+    # Counting up makes a row update that read the old version fail and retry.
+    _write_cache(table, rows, today, now, int(old.get('Version', 0)) + 1)
+    return _board(rows, today)
+
+
+def get_leaderboard(table, today=None, now=None):
+    """This week's leaderboard, from the cached rows when they are fresh enough."""
+    now = now or datetime.now(timezone.utc)
+    today = today or now.date()
+    cached = table.get_item(Key=CACHE_KEY).get('Item')
+    if cached and cached.get('Day') == today.isoformat():
+        try:
+            if now - datetime.fromisoformat(cached['Built at']) <= CACHE_MAX_AGE:
+                return _board(json.loads(cached['Rows']), today)
+        except (KeyError, ValueError):
+            pass
+    try:
+        return refresh_leaderboard(table, today, now)
+    except (table.meta.client.exceptions.ClientError, ValueError):
+        # No write access, a throttle or too big: still answer, just uncached.
+        return build_leaderboard(table, today)
+
+
+def update_my_row(table, cognito_id, today=None):
+    """Recompute one person's row in the cached leaderboard. Called after they
+    save practice or change their name. No cache for today means nothing to
+    update: the next visit rebuilds it with this person included. Writes only
+    the cache item."""
+    today = today or datetime.now(timezone.utc).date()
+    user = _user_item(table, cognito_id)
+    handle = (user or {}).get('Public handle')
+    if not handle or not user.get('Public profile'):
+        return False
+    for _ in range(3):
+        cached = table.get_item(Key=CACHE_KEY).get('Item')
+        if not cached or cached.get('Day') != today.isoformat():
+            return False
+        rows = [r for r in json.loads(cached['Rows']) if r['handle'] != handle]
+        mine = summary(table, handle, cognito_id, today)
+        if mine:
+            rows.append(mine)
+        try:
+            version = int(cached['Version'])
+            _write_cache(table, rows, today, datetime.fromisoformat(cached['Built at']), version + 1, expect=version)
+            return True
+        except table.meta.client.exceptions.ConditionalCheckFailedException:
+            continue  # someone else updated it first; read again
+    return False
+
+
+def build_leaderboard(table, today=None):
+    """The leaderboard straight from the table, with no cache."""
+    today = today or datetime.now(timezone.utc).date()
+    return _board(_rows(table, today), today)
+
+
+def _board(rows, today):
     """Every public profile ranked for this week (Monday to today, UTC): active
     days, then activities, then current streak. Also last week's top 3
     (Monday to Sunday before), for showing on Mondays. Read-only."""
-    today = today or datetime.now(timezone.utc).date()
-    rows = _rows(table, today)
-
+    # Only people who practiced this week or last, or have a streak going:
+    # with everyone public, the rest would be a long tail of zeros (2026-12-10).
+    rows = [r for r in rows if _counts(r)]
     last_week = []
     for i, row in enumerate(_rank(rows, '_last_week')[:3], 1):
         entry = {k: v for k, v in row.items() if k not in ('week', '_last_week')}

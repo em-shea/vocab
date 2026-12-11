@@ -613,16 +613,28 @@ Resources:
       Handler: app.lambda_handler
       Runtime: python3.13
       CodeUri: src/get_leaderboard
-      Description: Read-only. This week leaderboard of public profiles, no sign-in
-      MemorySize: 256
-      Timeout: 30
+      Description: This week's leaderboard, no sign-in. Writes only the CACHE#LEADERBOARD item
+      MemorySize: 512
+      Timeout: 120
       Policies:
         - DynamoDBReadPolicy:
            TableName: !Ref DynamoDBTable
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt DynamoDBTable.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys:
+                    - CACHE#LEADERBOARD
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
       Events:
+        RefreshSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
         GetLeaderboardApi:
           Type: Api
           Properties:
@@ -643,6 +655,8 @@ Resources:
       MemorySize: 128
       Timeout: 30
       Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
         - DynamoDBWritePolicy:
            TableName: !Ref DynamoDBTable
       Environment:

@@ -212,16 +212,13 @@ def test_new_look_announcement_only_for_existing_subscribers():
     assert email_v2.announcement_for(ann, _user(subscriptions=[]), TODAY) is ann
 
 
-def test_no_announcement_for_people_who_switched_news_off():
+def test_banner_goes_to_everyone_and_the_switch_only_stops_one_off_news():
+    """Product announcements off skips one-off news emails, not the daily
+    banner (Emily, 2026-12-10)."""
     ann = {'title': 'A new look', 'message': 'Things changed.', 'campaign': 'launch'}
     card = email_v2.word_card(SITE, _sub(), WORD, None)
-    assert email_v2.announcement_for(ann, _user(feature_updates=False), TODAY) is None
     off = email_v2.build(SITE, TODAY, _user(feature_updates=False), [card], '#', announcement=ann)
-    assert 'Things changed.' not in off
-    on = email_v2.build(SITE, TODAY, _user(), [card], '#', announcement=ann)
-    # Each announcement says how to switch news off (Emily, 2026-12-10).
-    assert 'Things changed.' in on and 'Turn off product announcements' in on
-    assert '/profile-settings?from=email&amp;c=launch#news' in on and 'link:news_off' in on
-    cn = email_v2.build(SITE, TODAY, _user(language_preference='cn'), [card], '#', announcement=ann, lang='cn')
-    assert '不再接收产品公告' in cn
-
+    assert 'Things changed.' in off and 'Turn off product announcements' not in off
+    assert email_v2.wants_news(_user()) and not email_v2.wants_news(_user(feature_updates=False))
+    line = email_v2.news_opt_out(SITE, 'cn')
+    assert '不再接收产品公告' in line and SITE + '/profile-settings#news' in line

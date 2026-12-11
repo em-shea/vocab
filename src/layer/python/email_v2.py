@@ -42,7 +42,7 @@ TEXT = {
         'rank_last': 'Last week: {nth}',
         'leaderboard': 'Weekly leaderboard',
         'join': 'Join the weekly leaderboard',
-        'news_off': 'Turn off product announcements',
+        'news_off': 'Turn off product announcements',  # one-off news emails only (news_opt_out)
         'start_title': 'Create your profile',
         'start_body': 'Sign in to keep a daily streak, earn badges and join the weekly leaderboard.',
         'start_button': 'Sign in',
@@ -188,9 +188,6 @@ def announcement_for(announcement, user, today):
     before today when that isn't set. No known join date counts as existing."""
     if not announcement:
         return None
-    # Switched off in profile settings (Emily, 2026-12-10).
-    if getattr(user, 'feature_updates', True) is False:
-        return None
     cutoff = announcement.get('existing_before') or today.isoformat()
     joined = joined_on(user)
     if joined is None or joined < cutoff:
@@ -201,7 +198,20 @@ def announcement_for(announcement, user, today):
     return {'campaign': announcement.get('campaign'), **new}
 
 
-def announcement_card(site, announcement, lang='en'):
+def wants_news(user):
+    """Whether a one-off news email (a launch announcement, an event) may go to
+    this user: not if they switched off Product announcements in profile
+    settings. The daily email's banner goes to everyone (Emily, 2026-12-10)."""
+    return getattr(user, 'feature_updates', True) is not False
+
+
+def news_opt_out(site, lang='en'):
+    """The opt-out line every one-off news email ends with."""
+    return paragraph(f'<a href="{esc(site + "/profile-settings#news")}" style="color: inherit;">{esc(TEXT[lang]["news_off"])}</a>',
+                     muted=True, size=12, top=16)
+
+
+def announcement_card(site, announcement):
     """announcement: {'title', 'message', 'button_text', 'button_url', 'campaign'}
     from the day's S3 JSON. Only 'message' is required."""
     if not announcement or not announcement.get('message'):
@@ -223,7 +233,6 @@ def announcement_card(site, announcement, lang='en'):
       {title_html}
       <p style="margin: 0; font-family: {SANS}; font-size: 15px; line-height: 1.5; color: {WHITE};">{esc(announcement['message'])}</p>
       {button}
-      <p style="margin: 14px 0 0; font-family: {SANS}; font-size: 12px;"><a href="{esc(tag(site + '/profile-settings#news', campaign))}"{_link_tag('news_off')} style="color: {WHITE}; text-decoration: underline;">{esc(TEXT[lang]['news_off'])}</a></p>
     </td>
   </tr></table>
 </td></tr>'''
@@ -410,7 +419,7 @@ def build(site, today, user, word_cards, unsubscribe_link, announcement=None,
         return None
     body = ''.join([
         header(site, today, lang),
-        announcement_card(site, announcement_for(announcement, user, today), lang),
+        announcement_card(site, announcement_for(announcement, user, today)),
         streak_card(site, streak, rank, lang, on_board, rank_week),
         ''.join(word_cards),
         profile_card(site, user, badges, streak, lang),
