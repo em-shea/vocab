@@ -49,7 +49,8 @@ TEXT = {
         'practice': 'Practice',
         'example': 'Example',
         'profile': 'Your profile',
-        'tagline': 'A Chinese vocabulary word a day from',
+        # One footer line everywhere, emails and site (Emily, 2026-12-11).
+        'tagline': 'Daily Chinese language learning from',
         'manage': 'Manage your lists',
         'unsubscribe': 'Unsubscribe',
         'subject': 'Daily vocab word - {date}',
@@ -72,7 +73,7 @@ TEXT = {
         'practice': '练习',
         'example': '例句',
         'profile': '我的个人资料',
-        'tagline': '每天一个中文词语，来自',
+        'tagline': '每天一点中文，来自',
         'manage': '更改订阅的词表',
         'unsubscribe': '退订',
         'subject': '今日词语 - {date}',
@@ -397,10 +398,7 @@ def _example(example, traditional, lang='en'):
 def footer(site, unsubscribe_link, lang='en'):
     text = _t(lang)
     return f'''
-<tr><td style="padding: 28px 24px 0;">
-  <img src="{site}/email/print-strip.jpg" width="548" alt="" style="display: block; width: 100%; max-width: 548px; height: auto; border: 2px solid {INK};">
-</td></tr>
-<tr><td class="muted-text" align="center" style="padding: 20px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
+<tr><td class="muted-text" align="center" style="padding: 28px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
   <p style="margin: 0;">{esc(text['tagline'])} <a href="{esc(tag(site + '/'))}"{_link_tag('footer_site')} style="color: {RED};">haohaotiantian.com</a></p>
   <p style="margin: 0;"><a href="{esc(tag(site + '/profile'))}"{_link_tag('footer_profile')} style="color: {RED};">{esc(text['profile'])}</a> · <a href="{esc(tag(site + '/manage-lists'))}"{_link_tag('manage_lists')} style="color: {RED};">{esc(text['manage'])}</a> · <a ses:no-track href="{esc(unsubscribe_link)}" style="color: {RED};">{esc(text['unsubscribe'])}</a></p>
 </td></tr>'''
@@ -485,7 +483,7 @@ def simple_footer(site):
     """Footer for one-off emails (sign-in, feedback): no lists, no unsubscribe."""
     return f'''
 <tr><td class="muted-text" align="center" style="padding: 24px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
-  <p style="margin: 0;">Chinese vocabulary practice from <a href="{esc(site + '/')}" style="color: {RED};">haohaotiantian.com</a></p>
+  <p style="margin: 0;">{esc(TEXT['en']['tagline'])} <a href="{esc(site + '/')}" style="color: {RED};">haohaotiantian.com</a></p>
 </td></tr>'''
 
 
