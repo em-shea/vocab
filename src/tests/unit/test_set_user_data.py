@@ -312,3 +312,14 @@ class SetUserDataTest(unittest.TestCase):
 
     if __name__ == '__main__':
         unittest.main()
+
+def test_daily_email_takes_only_true_or_false(dynamodb_table):
+    dynamodb_table.put_item(Item=_user_item())
+    update_user_data('u1', {'daily_email': False})
+    assert _read(dynamodb_table)['Daily email'] is False
+    try:
+        update_user_data('u1', {'daily_email': 0})
+        assert False, 'a number should be ignored'
+    except NothingToUpdate:
+        pass
+    assert _read(dynamodb_table)['Daily email'] is False

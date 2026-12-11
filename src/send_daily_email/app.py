@@ -81,6 +81,9 @@ def lambda_handler(event, context):
             for subscription in user.subscriptions:
                 if subscription.status == 'subscribed':
                     active_subscription_count += 1
+            if active_subscription_count>0 and not gets_daily_email(user):
+                print(f"Daily email off (push instead), skipping - {user.user_id}.")
+                continue
             if active_subscription_count>0:
                 # Assembling content is inside the try alongside the send: a failure
                 # for one user must not stop the loop for everyone else
@@ -302,6 +305,12 @@ def assemble_word_html_content(user_email, subscription, todays_words):
         word_contents = word_contents.replace("{review_link}", f"{url}/review?list_id=" + subscription.list_id + "&date_range=30&char=" + subscription.character_set)
 
     return word_contents
+
+def gets_daily_email(user):
+    """False once the learner swapped the daily email for push notifications
+    (models.User.daily_email). Records without the attribute get the email."""
+    return getattr(user, 'daily_email', True) is not False
+
 
 def send_email(user, email_content, campaign=None, v2=False):
 

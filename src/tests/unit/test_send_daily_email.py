@@ -81,6 +81,26 @@ class SendDailyEmailTest(unittest.TestCase):
         self.assertEqual(emailed_user.email_address, "subscribed@test.com")
 
     @mock.patch('send_daily_email.app.send_email')
+    @mock.patch('send_daily_email.app.assemble_html_content', return_value="<html></html>")
+    @mock.patch('send_daily_email.app.get_announcement', return_value=None)
+    @mock.patch('user_service.get_all_users')
+    @mock.patch('send_daily_email.app.get_daily_words', return_value={})
+    @mock.patch('send_daily_email.app.update_idempotency_table')
+    @mock.patch('send_daily_email.app.check_idempotency_key', return_value=[])
+    def test_skips_users_who_swapped_the_email_for_push(
+        self, check_idem_mock, update_idem_mock, get_daily_words_mock,
+        get_all_users_mock, get_announcement_mock, assemble_mock, send_email_mock,
+    ):
+        pushed = _user("push@test.com", [_subscription("subscribed")])
+        pushed.daily_email = False
+        get_all_users_mock.return_value = [_user("subscribed@test.com", [_subscription("subscribed")]), pushed]
+
+        lambda_handler(self.scheduled_event(), "")
+
+        self.assertEqual(send_email_mock.call_count, 1)
+        self.assertEqual(send_email_mock.call_args.args[0].email_address, "subscribed@test.com")
+
+    @mock.patch('send_daily_email.app.send_email')
     @mock.patch('user_service.get_all_users')
     @mock.patch('send_daily_email.app.update_idempotency_table')
     @mock.patch('send_daily_email.app.check_idempotency_key',

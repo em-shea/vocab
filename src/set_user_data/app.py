@@ -72,6 +72,7 @@ UPDATABLE_FIELDS = {
     'character_set_preference': 'Character set preference',
     'language_preference': 'Language preference',
     'feature_updates': 'Feature updates',
+    'daily_email': 'Daily email',
 }
 
 # Guard against a typo or a bad client writing something unexpected.
@@ -80,7 +81,7 @@ ALLOWED_VALUES = {
     'language_preference': {'en', 'cn'},
 }
 # Fields that must be true or false (not 1, 0 or a string).
-BOOLEAN_FIELDS = {'feature_updates'}
+BOOLEAN_FIELDS = {'feature_updates', 'daily_email'}
 
 
 def update_user_data(cognito_user_id, body):
