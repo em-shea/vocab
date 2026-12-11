@@ -365,6 +365,8 @@ Resources:
       CodeUri: src/set_user_data
       Description: A function that updates a signed in user's metadata
       Timeout: 120
+      Layers:
+      - !Ref Layer
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref DynamoDBTable
