@@ -12,12 +12,12 @@
   },
   "for_new": {
     "title": "Start your streak today",
-    "message": "Take a quick quiz on today's words, write a sentence, or learn to write the characters. Practice each day to build a streak and collect badges.",
+    "message": "Take a quiz on today's words, write a sentence, or learn to write the characters. Practice each day to build a streak and collect badges.",
     "button_text": "Start practicing",
     "button_url": "/profile",
     "cn": {
       "title": "今天就开始你的连续学习",
-      "message": "做个小测验，用今天的词语造句，或者学写汉字。每天练习，就能保持连续学习、收集徽章。",
+      "message": "做个测验，用今天的词语造句，或者学写汉字。每天练习，就能保持连续学习、收集徽章。",
       "button_text": "开始练习"
     }
   }

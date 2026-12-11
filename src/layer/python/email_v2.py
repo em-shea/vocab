@@ -408,8 +408,16 @@ def footer(site, unsubscribe_link, lang='en'):
     return f'''
 <tr><td class="muted-text" align="center" style="padding: 28px 24px 32px; font-family: {SANS}; font-size: 13px; line-height: 1.6; color: {MUTED};">
   <p style="margin: 0;">{esc(text['tagline'])} <a href="{esc(tag(site + '/'))}"{_link_tag('footer_site')} style="color: {RED};">haohaotiantian.com</a></p>
-  <p style="margin: 0;"><a href="{esc(tag(site + '/profile'))}"{_link_tag('footer_profile')} style="color: {RED};">{esc(text['profile'])}</a> · <a href="{esc(tag(site + '/manage-lists'))}"{_link_tag('manage_lists')} style="color: {RED};">{esc(text['manage'])}</a> · <a ses:no-track href="{esc(unsubscribe_link)}" style="color: {RED};">{esc(text['unsubscribe'])}</a></p>
+  <p style="margin: 0;"><a href="{esc(tag(site + '/profile'))}"{_link_tag('footer_profile')} style="color: {RED};">{esc(text['profile'])}</a> · <a href="{esc(tag(site + '/manage-lists'))}"{_link_tag('manage_lists')} style="color: {RED};">{esc(text['manage'])}</a> · <a ses:no-track href="{esc(unsubscribe_link)}" style="color: {RED};">{esc(text['unsubscribe'])}</a></p>{_english_link(site) if lang == 'cn' else ''}
 </td></tr>'''
+
+
+def _english_link(site):
+    """In 中文 emails, a way back in English for anyone who chose 中文 by
+    accident (Emily, 2026-12-11). The site saves English to the account
+    (?keep=1), so the emails change too; signing in may come first."""
+    return (f'\n  <p lang="en" style="margin: 8px 0 0;"><a href="{esc(tag(site + "/profile?lang=en&keep=1"))}"'
+            f'{_link_tag("switch_to_english")} style="color: {RED};">Switch these emails to English</a></p>')
 
 
 def build(site, today, user, word_cards, unsubscribe_link, announcement=None,

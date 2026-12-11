@@ -238,3 +238,12 @@ def test_announcement_in_chinese_mode_uses_its_cn_block():
     assert email_v2.announcement_for(newer, _user(), TODAY, 'cn')['message'] == '练习。'
     plain = {k: v for k, v in ann.items() if k != 'cn'}
     assert email_v2.announcement_for(plain, _user(), TODAY, 'cn')['title'] == 'A new look'
+
+
+def test_chinese_emails_end_with_a_switch_to_english_link():
+    """For anyone who chose 中文 by accident (Emily, 2026-12-11)."""
+    card = email_v2.word_card(SITE, _sub(), WORD, None, lang='cn')
+    cn = email_v2.build(SITE, TODAY, _user(language_preference='cn'), [card], '#', lang='cn')
+    assert 'Switch these emails to English' in cn and '/profile?lang=en&amp;keep=1' in cn
+    en = email_v2.build(SITE, TODAY, _user(), [email_v2.word_card(SITE, _sub(), WORD, None)], '#')
+    assert 'Switch these emails to English' not in en
