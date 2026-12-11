@@ -18,7 +18,7 @@ Parameters:
     Type: String
 
 Conditions:
-  IsStaging: !Equals [!Ref Stage, staging]
+  IsStaging: !Equals [!Ref Stage, staging]  # unused since cutover; kept for later stage-only resources
 
 Resources:
 
@@ -113,10 +113,10 @@ Resources:
           TABLE_NAME: !Ref DynamoDBTable
           IDEMPOTENCY_TABLE: !Ref IdempotencyTable
           URL: !Ref DomainName
-          # The redesigned email (email_v2.py) on staging; prod keeps v1 until cutover.
-          EMAIL_DESIGN: !If [IsStaging, v2, v1]
-          # Click tracking (staging only); empty on prod, which sends without one.
-          SES_CONFIGURATION_SET: !If [IsStaging, !Ref EmailConfigurationSet, '']
+          # The redesigned email (email_v2.py) everywhere since cutover (2026-12-11).
+          EMAIL_DESIGN: v2
+          # Click tracking on both stages since cutover (2026-12-11).
+          SES_CONFIGURATION_SET: !Ref EmailConfigurationSet
       Layers:
       - !Ref Layer
 
@@ -802,21 +802,17 @@ Resources:
               StringEquals:
                 AWS:SourceAccount: !Ref AWS::AccountId
 
-  # Click tracking for the daily email. Staging only until cutover: prod's
-  # emails go out unchanged, with no configuration set and no rewritten links.
+  # Click tracking for the daily email, on both stages since cutover (2026-12-11).
   EmailConfigurationSet:
     Type: AWS::SES::ConfigurationSet
-    Condition: IsStaging
     Properties:
       Name: !Sub vocab-daily-email-${Stage}
 
   EmailClickTopic:
     Type: AWS::SNS::Topic
-    Condition: IsStaging
 
   EmailClickTopicPolicy:
     Type: AWS::SNS::TopicPolicy
-    Condition: IsStaging
     Properties:
       Topics:
         - !Ref EmailClickTopic
@@ -834,7 +830,6 @@ Resources:
 
   EmailClickDestination:
     Type: AWS::SES::ConfigurationSetEventDestination
-    Condition: IsStaging
     DependsOn: EmailClickTopicPolicy
     Properties:
       ConfigurationSetName: !Ref EmailConfigurationSet
@@ -849,7 +844,6 @@ Resources:
   # A table of its own, so click records never mix with user data.
   EmailClicksTable:
     Type: AWS::DynamoDB::Table
-    Condition: IsStaging
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
@@ -868,7 +862,6 @@ Resources:
 
   RecordEmailClick:
     Type: 'AWS::Serverless::Function'
-    Condition: IsStaging
     Properties:
       FunctionName: !Sub RecordEmailClick-${Stage}
       Handler: app.lambda_handler
