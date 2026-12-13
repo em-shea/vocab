@@ -3,6 +3,8 @@ import json
 import boto3
 from boto3.dynamodb.conditions import Key
 
+import public_profile_service
+
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
 # For a given user (requires sign-in), update user metadata
@@ -40,6 +42,14 @@ def lambda_handler(event, context):
         print(e)
         return error_message
 
+    # A new profile name shows on the leaderboard at once (2026-12-10).
+    if 'user_alias' in body:
+        try:
+            public_profile_service.update_my_row(table, cognito_user_id)
+        except Exception as e:
+            print(f"Warning: leaderboard row not updated - {cognito_user_id}.")
+            print(e)
+
     return {
             'statusCode': 200,
             'headers': {
@@ -61,6 +71,8 @@ UPDATABLE_FIELDS = {
     'user_alias_emoji': 'User alias emoji',
     'character_set_preference': 'Character set preference',
     'language_preference': 'Language preference',
+    'feature_updates': 'Feature updates',
+    'daily_email': 'Daily email',
 }
 
 # Guard against a typo or a bad client writing something unexpected.
@@ -68,6 +80,8 @@ ALLOWED_VALUES = {
     'character_set_preference': {'simplified', 'traditional'},
     'language_preference': {'en', 'cn'},
 }
+# Fields that must be true or false (not 1, 0 or a string).
+BOOLEAN_FIELDS = {'feature_updates', 'daily_email'}
 
 
 def update_user_data(cognito_user_id, body):
@@ -84,6 +98,9 @@ def update_user_data(cognito_user_id, body):
         if field not in body:
             continue
         value = body[field]
+        if field in BOOLEAN_FIELDS and not isinstance(value, bool):
+            print(f"Ignoring {field}: {value!r} is not true or false.")
+            continue
         allowed = ALLOWED_VALUES.get(field)
         if allowed and value not in allowed:
             print(f"Ignoring {field}: {value!r} is not one of {sorted(allowed)}.")

@@ -17,6 +17,9 @@ Parameters:
   Stage:
     Type: String
 
+Conditions:
+  IsStaging: !Equals [!Ref Stage, staging]  # unused since cutover; kept for later stage-only resources
+
 Resources:
 
 ####################################################################################################
@@ -110,6 +113,77 @@ Resources:
           TABLE_NAME: !Ref DynamoDBTable
           IDEMPOTENCY_TABLE: !Ref IdempotencyTable
           URL: !Ref DomainName
+          # The redesigned email (email_v2.py) everywhere since cutover (2026-12-11).
+          EMAIL_DESIGN: v2
+          # Click tracking on both stages since cutover (2026-12-11).
+          SES_CONFIGURATION_SET: !Ref EmailConfigurationSet
+      Layers:
+      - !Ref Layer
+
+  SendDailyPush:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub SendDailyPush-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/send_daily_push
+      Description: Sends today's word as a web push notification to devices that opted in
+      # Separate from SendDailyEmail on purpose: a push failure must never affect
+      # the email. Same trigger (todays-words-set), same no-retry rule.
+      MemorySize: 512
+      Timeout: 300
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        # Reads users, words and PUSH# items; deletes a PUSH# item only when its
+        # push service reports the device gone (404/410).
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DynamoDBTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref IdempotencyTable
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub vocab/${Stage}/vapid-private-key
+        - Statement:
+          - Effect: Allow
+            Action: kms:Decrypt
+            Resource: "*"
+            Condition:
+              StringEquals:
+                kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+          IDEMPOTENCY_TABLE: !Ref IdempotencyTable
+          VAPID_KEY_PARAM: !Sub /vocab/${Stage}/vapid-private-key
+          SITE_URL: !Ref DomainName
+      Layers:
+      - !Ref Layer
+
+  SetPush:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub SetPush-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/set_push
+      Description: Turns daily word notifications on or off for one of the user's devices
+      MemorySize: 128
+      Timeout: 30
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DynamoDBTable
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+      Events:
+        SetPushApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /push
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
       Layers:
       - !Ref Layer
 
@@ -291,6 +365,8 @@ Resources:
       CodeUri: src/set_user_data
       Description: A function that updates a signed in user's metadata
       Timeout: 120
+      Layers:
+      - !Ref Layer
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref DynamoDBTable
@@ -410,6 +486,190 @@ Resources:
           Properties:
             RestApiId: !Ref VocabAppApi
             Path: /sentences
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Layers:
+      - !Ref Layer
+
+  GetProgress:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub GetProgress-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/get_progress
+      Description: Read-only. Words seen and words proficient per list for the signed-in user
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+      Events:
+        GetProgressApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /progress
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Layers:
+      - !Ref Layer
+
+  SetPublicProfile:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub SetPublicProfile-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/set_public_profile
+      Description: Switches the signed-in user public profile on or off (writes only Public profile/handle and the PUBLIC pointer)
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - DynamoDBCrudPolicy:
+           TableName: !Ref DynamoDBTable
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+      Events:
+        SetPublicProfileApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /public_profile
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Layers:
+      - !Ref Layer
+
+  SubmitFeedback:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub SubmitFeedback-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/submit_feedback
+      Description: Emails a signed-in user's feedback to nihao@ with Reply-To set to them (reads the user item; writes nothing)
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
+        - Statement:
+          - Effect: Allow
+            Action:
+            - ses:SendRawEmail
+            Resource: "*"
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+          STAGE: !Ref Stage
+      Events:
+        SubmitFeedbackApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /feedback
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Layers:
+      - !Ref Layer
+
+  GetPublicProfile:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub GetPublicProfile-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/get_public_profile
+      Description: Read-only. One public profile by handle, no sign-in
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+      Events:
+        GetPublicProfileApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /public_profile
+            Method: GET
+      Layers:
+      - !Ref Layer
+
+  GetLeaderboard:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub GetLeaderboard-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/get_leaderboard
+      Description: This week's leaderboard, no sign-in. Writes only the CACHE#LEADERBOARD item
+      MemorySize: 512
+      Timeout: 120
+      Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt DynamoDBTable.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys:
+                    - CACHE#LEADERBOARD
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+      Events:
+        RefreshSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
+        GetLeaderboardApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /leaderboard
+            Method: GET
+      Layers:
+      - !Ref Layer
+
+  SetWriting:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub SetWriting-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/set_writing
+      Description: A function that records a user's handwriting practice for a word
+      MemorySize: 128
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
+        - DynamoDBWritePolicy:
+           TableName: !Ref DynamoDBTable
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+      Events:
+        SetWritingApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /writing
             Method: POST
             Auth:
               Authorizer: CognitoAuthorizer
@@ -541,6 +801,89 @@ Resources:
             Condition:
               StringEquals:
                 AWS:SourceAccount: !Ref AWS::AccountId
+
+  # Click tracking for the daily email, on both stages since cutover (2026-12-11).
+  EmailConfigurationSet:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: !Sub vocab-daily-email-${Stage}
+
+  EmailClickTopic:
+    Type: AWS::SNS::Topic
+
+  EmailClickTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref EmailClickTopic
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ses.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref EmailClickTopic
+            Condition:
+              StringEquals:
+                AWS:SourceAccount: !Ref AWS::AccountId
+
+  EmailClickDestination:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: EmailClickTopicPolicy
+    Properties:
+      ConfigurationSetName: !Ref EmailConfigurationSet
+      EventDestination:
+        Name: clicks-to-sns
+        Enabled: true
+        MatchingEventTypes:
+          - click
+        SnsDestination:
+          TopicARN: !Ref EmailClickTopic
+
+  # A table of its own, so click records never mix with user data.
+  EmailClicksTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub VocabEmailClicks-${Stage}
+      AttributeDefinitions:
+        - AttributeName: Email
+          AttributeType: S
+        - AttributeName: ClickedAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: Email
+          KeyType: HASH
+        - AttributeName: ClickedAt
+          KeyType: RANGE
+      BillingMode: PAY_PER_REQUEST
+
+  RecordEmailClick:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub RecordEmailClick-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/record_email_click
+      Description: Records clicks on links in the daily email (SES click events).
+      MemorySize: 128
+      Timeout: 30
+      Policies:
+        - Statement:
+          - Effect: Allow
+            Action:
+            - dynamodb:PutItem
+            Resource: !GetAtt EmailClicksTable.Arn
+      Environment:
+        Variables:
+          CLICKS_TABLE: !Ref EmailClicksTable
+      Events:
+        Click:
+          Type: SNS
+          Properties:
+            Topic: !Ref EmailClickTopic
 
   HandleEmailFeedback:
     Type: 'AWS::Serverless::Function'
@@ -690,11 +1033,21 @@ Resources:
       Targets:
         - Arn: !GetAtt SendDailyEmail.Arn
           Id: SendDailyEmailFunction
+        - Arn: !GetAtt SendDailyPush.Arn
+          Id: SendDailyPushFunction
 
   EventsToInvokeLambdaPolicyEmail:
     Type: AWS::Lambda::Permission
     Properties:
       FunctionName: !Ref SendDailyEmail
+      Action: "lambda:InvokeFunction"
+      Principal: "events.amazonaws.com"
+      SourceArn: !GetAtt TodaysWordsSetEventRule.Arn
+
+  EventsToInvokeLambdaPolicyPush:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SendDailyPush
       Action: "lambda:InvokeFunction"
       Principal: "events.amazonaws.com"
       SourceArn: !GetAtt TodaysWordsSetEventRule.Arn
@@ -926,6 +1279,10 @@ Resources:
       UserPoolId: !Ref UserPool
       ExplicitAuthFlows:
         - CUSTOM_AUTH_FLOW_ONLY
+      # Minutes a sign-in may wait for its emailed code (default 3). Matches the
+      # code's own 10-minute expiry, since typing the code means leaving the app
+      # for the mail app and coming back.
+      AuthSessionValidity: 10
 
 ####################################################################################################
 # CloudWatch Logs & Alarms

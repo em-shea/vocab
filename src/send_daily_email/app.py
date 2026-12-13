@@ -10,6 +10,11 @@ from botocore.exceptions import ClientError
 import user_service
 import list_word_service
 import review_word_service
+import progress_service
+import streak_service
+import public_profile_service
+import email_v2
+import example_sentences
 from email_message import send_html_email
 
 # region_name specified in order to mock in unit tests
@@ -60,7 +65,13 @@ def lambda_handler(event, context):
             return
         
         print('Send emails here')
-        todays_announcement = get_announcement()
+        # EMAIL_DESIGN 'v2' is the redesign (email_v2.py), on both stages since cutover.
+        v2 = os.environ.get('EMAIL_DESIGN') == 'v2'
+        if v2:
+            announcement_data = get_announcement_data()
+            ranks = get_weekly_ranks()
+        else:
+            todays_announcement = get_announcement()
 
         user_list = user_service.get_all_users()
 
@@ -70,16 +81,23 @@ def lambda_handler(event, context):
             for subscription in user.subscriptions:
                 if subscription.status == 'subscribed':
                     active_subscription_count += 1
+            if active_subscription_count>0 and not gets_daily_email(user):
+                print(f"Daily email off (push instead), skipping - {user.user_id}.")
+                continue
             if active_subscription_count>0:
                 # Assembling content is inside the try alongside the send: a failure
                 # for one user must not stop the loop for everyone else
                 try:
-                    email_content = assemble_html_content(user, todays_words, todays_announcement)
+                    if v2:
+                        email_content = assemble_v2_content(user, todays_words, announcement_data, ranks)
+                    else:
+                        email_content = assemble_html_content(user, todays_words, todays_announcement)
                     if email_content is None:
                         print(f"No words for any of this user's lists today, skipping - {user.user_id}.")
                         continue
                     # print('send emails')
-                    response = send_email(user, email_content)
+                    campaign = ((announcement_data or {}).get('campaign') or 'daily') if v2 else None
+                    response = send_email(user, email_content, campaign, v2=v2)
                     email_counter += 1
                 except Exception as e:
                     print(f"Error: Failed to send email - {user.user_id}.")
@@ -137,6 +155,70 @@ def get_announcement():
 
     announcement_html = announcement_html.replace("{announcement_message}", announcement_file_message)
     return announcement_html
+
+def get_announcement_data():
+    """The day's announcement JSON for the v2 email: 'message' and optionally
+    'title', 'button_text', 'button_url' (a /path on the site) and 'campaign'."""
+    file_name = datetime.today().strftime('%Y-%m-%d') + ".json"
+    try:
+        s3_file = boto3.client('s3').get_object(Bucket=os.environ['ANNOUNCEMENTS_BUCKET'], Key=file_name)
+        data = json.loads(s3_file['Body'].read().decode('utf-8'))
+        return data if data.get('message') else None
+    except Exception as e:
+        print('No announcement for today: ', e)
+        return None
+
+def get_weekly_ranks():
+    """{'week': 'this' | 'last', 'ranks': handle -> rank}: this week so far,
+    or last week's final ranks on a Monday. Only people who practised that
+    week have a rank, and there is no 3-person minimum in the email. Read-only,
+    once per send."""
+    try:
+        return public_profile_service.email_ranks(table)
+    except Exception as e:
+        print('Leaderboard unavailable for the email: ', e)
+        return {'week': 'this', 'ranks': {}}
+
+def pick_word(subscription, todays_words):
+    """Today's word for a subscription and its first example sentence (or
+    None when we have none), or None when there is no word."""
+    todays_list_words = todays_words.get(subscription.list_id) or []
+    if len(todays_list_words) == 0:
+        print(f"No word set today for list {subscription.list_id}, skipping.")
+        return None
+    word = todays_list_words[0].get('word')
+    if word is None:
+        return None
+    examples = example_sentences.examples_for(word, subscription.character_set == 'traditional')
+    return word, (examples[0] if examples else None)
+
+def assemble_v2_content(user, todays_words, announcement, ranks):
+    site = os.environ['URL']
+    lang = email_v2.lang_of(user)  # immersion (中文) mode gets the email in Chinese
+    cards = []
+    for subscription in user.subscriptions:
+        if subscription.status != 'subscribed':
+            continue
+        picked = pick_word(subscription, todays_words)
+        if picked:
+            cards.append(email_v2.word_card(site, subscription, *picked, lang=lang))
+    if not cards:
+        return None
+
+    items = progress_service.activity_items(table, user.user_id)
+    streak = streak_service.get_streak(items) if items else None
+    badges = public_profile_service.badges({'Founding tester': user.founding_tester, 'Public handle': user.public_handle}, items,
+                                           streak['best'] if streak else 0)
+    on_board = bool(user.public_profile and user.public_handle)
+    rank = (ranks or {}).get('ranks', {}).get(user.public_handle) if on_board else None
+    week = (ranks or {}).get('week', 'this')
+
+    first = user.subscriptions[0]
+    unsubscribe = (f"{site}/unsub?list={first.list_id}&char={first.character_set}"
+                   f"&email={urllib.parse.quote_plus(user.email_address)}")
+    return email_v2.build(site, datetime.utcnow().date(), user, cards, unsubscribe,
+                          announcement=announcement, streak=streak, rank=rank, badges=badges, lang=lang,
+                          on_board=on_board, rank_week=week)
 
 def get_daily_words():
     print('getting daily words...')
@@ -224,9 +306,18 @@ def assemble_word_html_content(user_email, subscription, todays_words):
 
     return word_contents
 
-def send_email(user, email_content):
+def gets_daily_email(user):
+    """False once the learner swapped the daily email for push notifications
+    (models.User.daily_email). Records without the attribute get the email."""
+    return getattr(user, 'daily_email', True) is not False
 
-    subject = "Daily vocab word - " + datetime.today().strftime('%b. %d, %Y')
+
+def send_email(user, email_content, campaign=None, v2=False):
+
+    if v2:
+        subject = email_v2.subject(datetime.today().date(), email_v2.lang_of(user))
+    else:
+        subject = "Daily vocab word - " + datetime.today().strftime('%b. %d, %Y')
     return send_html_email(
         ses_client,
         "Haohaotiantian <vocab@haohaotiantian.com>",
@@ -234,4 +325,6 @@ def send_email(user, email_content):
         subject,
         email_content,
         bulk=True,
+        configuration_set=os.environ.get('SES_CONFIGURATION_SET') or None,
+        campaign=campaign,
     )

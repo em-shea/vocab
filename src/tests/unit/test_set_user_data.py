@@ -83,6 +83,18 @@ def test_invalid_preference_values_are_ignored(dynamodb_table):
     assert item['Character set preference'] == 'traditional'
 
 
+def test_feature_updates_takes_only_true_or_false(dynamodb_table):
+    dynamodb_table.put_item(Item=_user_item())
+    update_user_data('u1', {'feature_updates': False})
+    assert _read(dynamodb_table)['Feature updates'] is False
+    try:
+        update_user_data('u1', {'feature_updates': 'no'})
+        assert False, 'a string should be ignored'
+    except NothingToUpdate:
+        pass
+    assert _read(dynamodb_table)['Feature updates'] is False
+
+
 def test_no_recognised_fields_raises(dynamodb_table):
     dynamodb_table.put_item(Item=_user_item())
 
@@ -300,3 +312,14 @@ class SetUserDataTest(unittest.TestCase):
 
     if __name__ == '__main__':
         unittest.main()
+
+def test_daily_email_takes_only_true_or_false(dynamodb_table):
+    dynamodb_table.put_item(Item=_user_item())
+    update_user_data('u1', {'daily_email': False})
+    assert _read(dynamodb_table)['Daily email'] is False
+    try:
+        update_user_data('u1', {'daily_email': 0})
+        assert False, 'a number should be ignored'
+    except NothingToUpdate:
+        pass
+    assert _read(dynamodb_table)['Daily email'] is False

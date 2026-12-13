@@ -3,6 +3,7 @@ import json
 import datetime
 
 import subscription_service
+import public_profile_service
 
 # Public sign-up endpoint (POST /set_subs) - NO Cognito authorizer.
 #
@@ -70,5 +71,14 @@ def lambda_handler(event, context):
             print(f"Error: Failed to subscribe new user - {cognito_id}, {subscription['list_id']}.")
             print(e)
             return _response(502, {"success": False})
+
+    # Everyone is on the leaderboard from the start (Emily, 2026-12-10). A
+    # failure here must not fail the sign-up: scripts/make_everyone_public.py
+    # catches anyone missed.
+    try:
+        public_profile_service.set_public(subscription_service.table, cognito_id, True)
+    except Exception as e:
+        print(f"Error: Failed to make new user public - {cognito_id}.")
+        print(e)
 
     return _response(200, {"success": True})

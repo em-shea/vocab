@@ -63,6 +63,18 @@ def test_new_user_is_created_with_their_subscription(seeded_vocab_lists, dynamod
     assert subscription['Status'] == 'subscribed'
 
 
+def test_new_user_starts_public_with_a_profile_name(seeded_vocab_lists, dynamodb_table):
+    """Everyone is on the leaderboard with a name from the start (Emily, 2026-12-10)."""
+    import subscription_service
+    lambda_handler(_event(_body()), '')
+    user = next(i for i in _items(dynamodb_table, 'user-1') if i['SK'] == 'USER#user-1')
+    names = {n['character']: n['pinyin'] for n in subscription_service.PROFILE_NAMES}
+    assert user['User alias'] in names and user['User alias pinyin'] == names[user['User alias']]
+    assert user['Public profile'] is True and user['Public handle']
+    pointer = dynamodb_table.get_item(Key={'PK': 'PUBLIC#' + user['Public handle'], 'SK': 'PUBLIC#' + user['Public handle']})['Item']
+    assert pointer['Cognito id'] == 'user-1' and pointer['Public profile'] is True
+
+
 def test_multiple_initial_subscriptions_are_created(seeded_vocab_lists, dynamodb_table):
     body = _body(subscriptions=[
         {'list_id': LIST_ID, 'list_name': 'HSK Level 1', 'character_set': 'simplified'},

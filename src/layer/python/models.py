@@ -60,6 +60,14 @@ class Sentence:
     word: Dict[str, Word]
 
 @dataclass
+class Writing:
+    # A word whose characters the user practised writing on the site.
+    list_id: str
+    word_id: str
+    date_created: str
+    character_set: str = ''
+
+@dataclass
 class User:
     email_address: str
     user_id: str
@@ -76,4 +84,18 @@ class User:
     subscriptions: Optional [List[Subscription]] = None
     quizzes: Optional [List[Quiz]] = None
     sentences: Optional [List[Sentence]] = None
+    writings: Optional [List[Writing]] = None
     date_created: Optional [datetime.datetime] = None
+    # Opt-in public profile and leaderboard entry (public_profile_service).
+    public_profile: bool = False
+    public_handle: Optional [str] = None
+    founding_tester: bool = False
+    # Standalone feature announcement emails (not the daily email or its
+    # announcement card). On unless the learner turns them off in profile
+    # settings (Emily, 2026-11-30). Any sender of those emails must check it.
+    feature_updates: bool = True
+    # The daily word email. Off once the learner gets today's words as a push
+    # notification instead (the app's "Turn on" card, Emily, 2026-12-11), or
+    # by the switch in profile settings. List subscriptions stay as they are:
+    # the push notification is built from them.
+    daily_email: bool = True

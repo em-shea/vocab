@@ -1,4 +1,5 @@
 import os
+import re
 import jwt
 import hmac
 import boto3
@@ -44,23 +45,39 @@ def is_answer_valid(expected_answer, challenge_answer, user_name):
     if not expected_answer or not challenge_answer:
         return False
 
+    challenge_answer = str(challenge_answer).strip()
+
+    # The 6-digit code typed by hand. It is read from the signed token issued
+    # for *this* challenge session, so decoding that token also enforces the
+    # expiry and the username, exactly as for the link.
+    if re.fullmatch(r'\d{6}', challenge_answer):
+        claims = decode_code(expected_answer, user_name)
+        if not claims or not claims.get('c'):
+            return False
+        return hmac.compare_digest(str(claims['c']), challenge_answer)
+
     # Binds the answer to the code issued for *this* challenge session.
     # Constant-time compare because this is a secret comparison.
-    if not hmac.compare_digest(str(expected_answer), str(challenge_answer)):
+    if not hmac.compare_digest(str(expected_answer), challenge_answer):
         return False
 
     # The comparison above treats the code as an opaque string, so on its own it
     # would happily accept an expired code. Decode it so the exp claim set by
     # create_auth_challenge is actually enforced.
+    return decode_code(challenge_answer, user_name) is not None
+
+def decode_code(code, user_name):
+    """The claims of a sign-in token signed by create_auth_challenge for this
+    user and not yet expired, or None."""
     try:
-        claims = jwt.decode(challenge_answer, os.environ['OTP_SECRET_KEY'], algorithms=["HS256"])
+        claims = jwt.decode(code, os.environ['OTP_SECRET_KEY'], algorithms=["HS256"])
     except jwt.InvalidTokenError as e:
         print('Rejected sign-in code: ', e)
-        return False
+        return None
 
     # A validly signed code issued for a different user must not sign this one in.
     if claims.get('u') != user_name:
         print('Rejected sign-in code: username does not match the code')
-        return False
+        return None
 
-    return True
+    return claims
