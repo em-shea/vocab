@@ -974,6 +974,11 @@ Resources:
           KeyType: HASH
         - AttributeName: Consumer
           KeyType: RANGE
+      # Items with ExpiresAt (epoch seconds) are deleted after that time. Only
+      # the sign-in email counters set it; older items have none and stay.
+      TimeToLiveSpecification:
+        AttributeName: ExpiresAt
+        Enabled: true
       BillingMode: PAY_PER_REQUEST
       ProvisionedThroughput:
         ReadCapacityUnits: 0
@@ -1183,6 +1188,8 @@ Resources:
         Variables:
           STAGE: !Ref Stage
           OTP_SECRET_KEY: !Ref OTPSecretKey
+          # Per-user sign-in email counters (SIGNIN_EMAIL_LIMITS in app.py).
+          IDEMPOTENCY_TABLE: !Ref IdempotencyTable
       Policies:
         - Version: "2012-10-17"
           Statement:
@@ -1191,6 +1198,11 @@ Resources:
                 - ses:SendEmail
                 - ses:SendRawEmail
               Resource: "*"
+            # Only bumps its own counters; no reads, scans or deletes.
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource: !GetAtt IdempotencyTable.Arn
       Layers:
       - !Ref Layer
   

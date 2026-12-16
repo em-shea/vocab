@@ -4,7 +4,9 @@ import time
 import unittest
 from unittest import mock
 
+import boto3
 import jwt
+import pytest
 
 from create_auth_challenge.app import lambda_handler as create_auth_challenge
 from define_auth_challenge.app import lambda_handler as define_auth_challenge
@@ -61,6 +63,8 @@ class DefineAuthChallengeTest(unittest.TestCase):
         self.assertTrue(response["failAuthentication"])
 
 
+# moto: the sign-in email limit counts sends in IdempotencyTable.
+@pytest.mark.usefixtures("idempotency_table")
 class CreateAuthChallengeTest(unittest.TestCase):
 
     @mock.patch('create_auth_challenge.app.send_notification_email')
@@ -142,6 +146,122 @@ class CreateAuthChallengeTest(unittest.TestCase):
         # No new email on retry; the original code is reused.
         self.assertEqual(send_mock.call_count, 0)
         self.assertEqual(event["response"]["privateChallengeParameters"]["answer"], "CODE123")
+
+
+def _new_session_event(user_name="user1", email="e@test.com"):
+    return {
+        "userName": user_name,
+        "request": {"session": [], "userAttributes": {"email": email}},
+        "response": {},
+    }
+
+
+@pytest.mark.usefixtures("idempotency_table")
+class SignInEmailLimitTest(unittest.TestCase):
+    """At most 5 sign-in emails per 15 minutes and 20 per day, per user."""
+
+    def _start(self, send_mock, now, user_name="user1"):
+        with mock.patch('create_auth_challenge.app._limit_clock', return_value=now):
+            return create_auth_challenge(_new_session_event(user_name), "")
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_sixth_email_in_fifteen_minutes_is_not_sent(self, send_mock):
+        now = 1_800_000_000 - (1_800_000_000 % 900)  # start of a 15-minute window
+        for i in range(6):
+            self._start(send_mock, now + i)
+        self.assertEqual(send_mock.call_count, 5)
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_throttled_response_looks_like_a_real_one(self, send_mock):
+        now = 1_800_000_000 - (1_800_000_000 % 900)
+        sent = [self._start(send_mock, now + i) for i in range(5)][-1]
+        throttled = self._start(send_mock, now + 5)
+
+        self.assertEqual(send_mock.call_count, 5)
+        self.assertNotIn("statusCode", throttled)
+        self.assertEqual(set(throttled["response"]), set(sent["response"]))
+        self.assertEqual(throttled["response"]["publicChallengeParameters"], {"email": "e@test.com"})
+        self.assertTrue(throttled["response"]["privateChallengeParameters"]["answer"])
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_next_fifteen_minute_window_sends_again(self, send_mock):
+        now = 1_800_000_000 - (1_800_000_000 % 900)
+        for i in range(6):
+            self._start(send_mock, now + i)
+        self._start(send_mock, now + 900)
+        self.assertEqual(send_mock.call_count, 6)
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_at_most_twenty_emails_a_day(self, send_mock):
+        day = 1_800_000_000 - (1_800_000_000 % 86400)
+        # Three tries in each of 10 separate 15-minute windows: 30 attempts.
+        for window in range(10):
+            for i in range(3):
+                self._start(send_mock, day + window * 900 + i)
+        self.assertEqual(send_mock.call_count, 20)
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_limit_is_per_user(self, send_mock):
+        now = 1_800_000_000 - (1_800_000_000 % 900)
+        for i in range(5):
+            self._start(send_mock, now + i, user_name="user1")
+        self._start(send_mock, now + 5, user_name="user2")
+        self.assertEqual(send_mock.call_count, 6)
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_retry_in_the_same_session_does_not_count(self, send_mock):
+        now = 1_800_000_000 - (1_800_000_000 % 900)
+        for i in range(5):
+            self._start(send_mock, now + i)
+        with mock.patch('create_auth_challenge.app._limit_clock', return_value=now + 10):
+            event = create_auth_challenge({
+                "userName": "user1",
+                "request": {
+                    "session": [{"challengeMetadata": "CODE123"}],
+                    "userAttributes": {"email": "e@test.com"},
+                },
+                "response": {},
+            }, "")
+        self.assertEqual(event["response"]["privateChallengeParameters"]["answer"], "CODE123")
+        self._start(send_mock, now + 11)
+        self.assertEqual(send_mock.call_count, 5)
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_counters_expire_through_the_table_ttl(self, send_mock):
+        now = 1_800_000_000 - (1_800_000_000 % 900)
+        self._start(send_mock, now)
+        table = boto3.resource("dynamodb", region_name="us-east-1").Table(os.environ["IDEMPOTENCY_TABLE"])
+        items = table.scan()["Items"]
+        self.assertEqual(
+            sorted(i["Consumer"].split("#")[0] for i in items), ["15m", "day"])
+        for item in items:
+            self.assertEqual(item["IdempotencyKey"], "signin-email#user1")
+            self.assertGreater(int(item["ExpiresAt"]), now)
+        # Counters are keyed by user id only: the address never reaches the table.
+        self.assertNotIn("e@test.com", str(items))
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_throttle_log_has_user_id_but_not_address_or_code(self, send_mock):
+        now = 1_800_000_000 - (1_800_000_000 % 900)
+        for i in range(5):
+            self._start(send_mock, now + i)
+        with mock.patch('builtins.print') as print_mock:
+            with mock.patch('create_auth_challenge.app._limit_clock', return_value=now + 5):
+                event = create_auth_challenge(_new_session_event(), "")
+        code = event["response"]["privateChallengeParameters"]["answer"]
+        throttle_lines = [str(c.args[0]) for c in print_mock.call_args_list
+                          if "throttled" in str(c.args[0])]
+        self.assertEqual(throttle_lines, ["Sign-in email throttled for user user1."])
+        for line in throttle_lines:
+            self.assertNotIn("e@test.com", line)
+            self.assertNotIn(code, line)
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_email_still_sent_if_the_counter_fails(self, send_mock):
+        with mock.patch('create_auth_challenge.app.idempotency_table.update_item',
+                        side_effect=Exception("DynamoDB down")):
+            create_auth_challenge(_new_session_event(), "")
+        self.assertEqual(send_mock.call_count, 1)
 
 
 class VerifyAuthChallengeResponseTest(unittest.TestCase):
