@@ -5,8 +5,11 @@ embedded metric format (EMF); CloudWatch turns it into metrics in the
 Haohaotiantian namespace, one per name below, with a Stage dimension. Nothing
 else is written. The numbers use the same rules as scripts/launch_report.py.
 
-Metrics are timestamped at noon of the day they describe, so a 1-day period on
-the dashboard puts each value on the right day.
+Metrics are timestamped at 23:59:59 UTC of the day they describe, so a 1-day
+period on the dashboard puts each value on the right day. Not earlier in the day:
+CloudWatch can take up to 48 hours to return data points stamped more than 24
+hours before they were sent, and noon of yesterday is already 12 hours past that
+line by the 00:30 run.
 
 Totals (as of the run):  Subscribers, EmailSubscribers
 For the day before:      NewAccounts, Unsubscribed, SignedIn, PeoplePracticed,
@@ -128,10 +131,10 @@ def scanner_messages(clicks):
 
 
 def emf(values, day):
-    noon = datetime.combine(datetime.fromisoformat(day).date(), time(12), tzinfo=timezone.utc)
+    end_of_day = datetime.combine(datetime.fromisoformat(day).date(), time(23, 59, 59), tzinfo=timezone.utc)
     return {
         '_aws': {
-            'Timestamp': int(noon.timestamp() * 1000),
+            'Timestamp': int(end_of_day.timestamp() * 1000),
             'CloudWatchMetrics': [{
                 'Namespace': NAMESPACE,
                 'Dimensions': [['Stage']],
