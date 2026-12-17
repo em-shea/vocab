@@ -13,7 +13,6 @@ import subscription_service
 
 
 def lambda_handler(event, context):
-    print(event)
 
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
     event_body = json.loads(event["body"])

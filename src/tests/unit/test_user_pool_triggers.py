@@ -420,3 +420,50 @@ class SignInEmailTest(unittest.TestCase):
             html = assemble_email_contents('abc', '482913')
         self.assertIn('https://haohaotiantian.com/verification?code=abc', html)
         self.assertNotIn('staging.', html)
+
+
+class SignInSecretsNotLoggedTest(unittest.TestCase):
+    """The sign-in token and its 6-digit code must never reach CloudWatch: each
+    trigger used to print(event), which put a working code in the logs for 10 minutes."""
+
+    def _printed(self, fn, event):
+        with mock.patch('builtins.print') as print_mock:
+            fn(event, "")
+        return ' '.join(' '.join(str(a) for a in c.args) for c in print_mock.call_args_list)
+
+    def _code(self):
+        now = int(time.time())
+        return jwt.encode({"u": "user1", "iat": now, "exp": now + 600, "jti": "n", "c": "482913"},
+                          OTP_SECRET, algorithm="HS256")
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_create_does_not_log_the_code(self, send_mock):
+        event = {"userName": "user1", "request": {"session": [], "userAttributes": {"email": "e@test.com"}},
+                 "response": {}}
+        logged = self._printed(create_auth_challenge, event)
+        answer = event["response"]["privateChallengeParameters"]["answer"]
+        self.assertNotIn(answer, logged)
+        self.assertNotIn(str(jwt.decode(answer, OTP_SECRET, algorithms=["HS256"])["c"]), logged)
+
+    @mock.patch('create_auth_challenge.app.send_notification_email')
+    def test_create_retry_does_not_log_the_code(self, send_mock):
+        code = self._code()
+        event = {"userName": "user1", "response": {}, "request": {
+            "userAttributes": {"email": "e@test.com"},
+            "session": [{"challengeName": "CUSTOM_CHALLENGE", "challengeResult": False, "challengeMetadata": code}]}}
+        self.assertNotIn(code, self._printed(create_auth_challenge, event))
+
+    def test_define_does_not_log_the_code(self):
+        code = self._code()
+        event = {"userName": "user1", "response": {}, "request": {"session": [
+            {"challengeName": "CUSTOM_CHALLENGE", "challengeResult": False, "challengeMetadata": code}]}}
+        self.assertNotIn(code, self._printed(define_auth_challenge, event))
+
+    @mock.patch('verify_auth_challenge_response.app.cognito_client')
+    def test_verify_does_not_log_the_code(self, cognito_mock):
+        code = self._code()
+        event = {"userPoolId": "p", "userName": "user1", "response": {}, "request": {
+            "privateChallengeParameters": {"answer": code}, "challengeAnswer": "482913", "session": []}}
+        logged = self._printed(verify_auth_challenge, event)
+        self.assertNotIn(code, logged)
+        self.assertNotIn("482913", logged)

@@ -46,7 +46,6 @@ SIGNIN_EMAIL_KEY_PREFIX = 'signin-email#'
 def lambda_handler(event, context):
 
     response = event.get('response')
-    print(response)
     request = event.get('request')
     session = request.get('session')
     user_email = request.get('userAttributes').get('email')
@@ -65,7 +64,7 @@ def lambda_handler(event, context):
                 # Log only the user id: never the address or the code.
                 print(f"Sign-in email throttled for user {user_id}.")
         except Exception as e:
-            print(f"Error: Failed to send sign-in code - { user_email }.")
+            print(f"Error: Failed to send sign-in code - user {event.get('userName')}.")
             print(e)
             return {
                 'statusCode': 502,
@@ -93,7 +92,11 @@ def lambda_handler(event, context):
         }
     })
 
-    print(event)
+    # Never print(event): it carries the sign-in token and code (privateChallengeParameters,
+    # challengeMetadata, challengeAnswer), which would let anyone who can read the logs
+    # sign in as this user for the next 10 minutes.
+    print({'trigger': event.get('triggerSource'), 'user': event.get('userName'),
+            'attempt': len(session or []) + 1})
     return event
 
 def generate_login_code(event):

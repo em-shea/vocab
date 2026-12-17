@@ -11,7 +11,6 @@ table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(o
 
 # Create or update daily practice sentences
 def lambda_handler(event, context):
-    print(event)
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
 
     try:
