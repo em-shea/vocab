@@ -44,12 +44,16 @@ def update_last_login(cognito_user_id):
             'PK': "USER#" + cognito_user_id,
             'SK': "USER#" + cognito_user_id
         },
-        UpdateExpression="set #login = :u",
+        # Signing in took a code sent to the address, so it is confirmed
+        # (models.User.email_confirmed).
+        UpdateExpression="set #login = :u, #confirmed = :t",
         ExpressionAttributeNames={
-            '#login': 'Last login'
+            '#login': 'Last login',
+            '#confirmed': 'Email confirmed'
         },
         ExpressionAttributeValues={
-            ':u': str(datetime.datetime.now().isoformat())
+            ':u': str(datetime.datetime.now().isoformat()),
+            ':t': True
         },
         ReturnValues="UPDATED_NEW"
     )

@@ -1217,6 +1217,7 @@ Resources:
       Environment:
         Variables:
           OTP_SECRET_KEY: !Ref OTPSecretKey
+          TABLE_NAME: !Ref DynamoDBTable
       Role: !GetAtt VerifyAuthChallengeRole.Arn
   
   # Creatinging a role to attach SetUserAttributesPolicy to
@@ -1248,6 +1249,12 @@ Resources:
               - cognito-idp:AdminUpdateUserAttributes
             Resource:
               - !GetAtt UserPool.Arn
+          # Marks the user record's 'Email confirmed' after a correct code.
+          - Effect: Allow
+            Action:
+              - dynamodb:UpdateItem
+            Resource:
+              - !GetAtt DynamoDBTable.Arn
       Roles:
         - !Ref VerifyAuthChallengeRole
   

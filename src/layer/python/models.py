@@ -99,3 +99,9 @@ class User:
     # by the switch in profile settings. List subscriptions stay as they are:
     # the push notification is built from them.
     daily_email: bool = True
+    # False from sign-up until the learner first signs in with an emailed code,
+    # which proves the address is theirs. Sign-up is public, so without this a
+    # bot could put anyone's address on the daily email (it did, from 2026-12-15).
+    # Records from before this field existed have no attribute and count as
+    # confirmed: ~140 long-time subscribers never signed in to the web app.
+    email_confirmed: bool = True
