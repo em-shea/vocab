@@ -3,8 +3,10 @@ import re
 import jwt
 import hmac
 import boto3
+from botocore.exceptions import ClientError
 
 cognito_client = boto3.client('cognito-idp', region_name=os.environ['AWS_REGION'])
+table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
 def lambda_handler(event, context):
 
@@ -29,6 +31,7 @@ def lambda_handler(event, context):
                 }
             ]
         )
+        mark_email_confirmed(user_name)
         response.update({
             'answerCorrect': True
         })
@@ -43,6 +46,25 @@ def lambda_handler(event, context):
     print({'trigger': event.get('triggerSource'), 'user': event.get('userName'),
             'answerCorrect': event.get('response', {}).get('answerCorrect')})
     return event
+
+def mark_email_confirmed(user_name):
+    """Records that the address is the learner's own (models.User.email_confirmed),
+    so the daily email can start. Only updates an existing user record: a brand new
+    learner may sign in before their record is created, and set_last_login covers
+    that case. Never fails the sign-in."""
+    try:
+        table.update_item(
+            Key={'PK': 'USER#' + user_name, 'SK': 'USER#' + user_name},
+            UpdateExpression='set #c = :t',
+            ConditionExpression='attribute_exists(PK)',
+            ExpressionAttributeNames={'#c': 'Email confirmed'},
+            ExpressionAttributeValues={':t': True},
+        )
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'ConditionalCheckFailedException':
+            print(f"Error: Failed to mark email confirmed - user {user_name}: {e}")
+    except Exception as e:
+        print(f"Error: Failed to mark email confirmed - user {user_name}: {e}")
 
 def is_answer_valid(expected_answer, challenge_answer, user_name):
 
