@@ -9,7 +9,6 @@ import quiz_results_service
 
 # Return quiz status for past week or month
 def lambda_handler(event, context):
-    print(event)
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
 
     if event["body"] != None:

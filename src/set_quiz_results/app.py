@@ -12,7 +12,6 @@ table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(o
 
 # Put a quiz results record
 def lambda_handler(event, context):
-    print(event)
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
     body = json.loads(event["body"])
 

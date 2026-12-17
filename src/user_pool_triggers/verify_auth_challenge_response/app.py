@@ -37,7 +37,11 @@ def lambda_handler(event, context):
             'answerCorrect': False
         })
 
-    print(event)
+    # Never print(event): it carries the sign-in token and code (privateChallengeParameters,
+    # challengeMetadata, challengeAnswer), which would let anyone who can read the logs
+    # sign in as this user for the next 10 minutes.
+    print({'trigger': event.get('triggerSource'), 'user': event.get('userName'),
+            'answerCorrect': event.get('response', {}).get('answerCorrect')})
     return event
 
 def is_answer_valid(expected_answer, challenge_answer, user_name):

@@ -18,7 +18,6 @@ MAX_DAYS_BACK = 30
 
 # Create or update daily practice sentences
 def lambda_handler(event, context):
-    print('event: ', event)
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
     body = json.loads(event["body"])
 
