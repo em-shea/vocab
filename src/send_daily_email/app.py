@@ -84,6 +84,9 @@ def lambda_handler(event, context):
             if active_subscription_count>0 and not gets_daily_email(user):
                 print(f"Daily email off (push instead), skipping - {user.user_id}.")
                 continue
+            if active_subscription_count>0 and not getattr(user, 'email_confirmed', True):
+                print(f"Email not confirmed yet, skipping - {user.user_id}.")
+                continue
             if active_subscription_count>0:
                 # Assembling content is inside the try alongside the send: a failure
                 # for one user must not stop the loop for everyone else

@@ -51,6 +51,8 @@ def create_user(date, cognito_id, email_address, character_set_preference):
                     'Email address': email_address,
                     'Date created': date,
                     'Last login': date,
+                    # Set true when they first sign in with an emailed code (models.User.email_confirmed).
+                    'Email confirmed': False,
                     'Character set preference': character_set_preference,
                     'User alias': name['character'],
                     'User alias pinyin': name['pinyin'],

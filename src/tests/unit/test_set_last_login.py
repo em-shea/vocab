@@ -194,3 +194,9 @@ class SetLastLoginTest(unittest.TestCase):
 
     if __name__ == '__main__':
         unittest.main()
+
+def test_signing_in_marks_the_email_confirmed(dynamodb_table):
+    from set_last_login.app import update_last_login
+    dynamodb_table.put_item(Item={'PK': 'USER#u1', 'SK': 'USER#u1', 'Email confirmed': False})
+    update_last_login('u1')
+    assert dynamodb_table.get_item(Key={'PK': 'USER#u1', 'SK': 'USER#u1'})['Item']['Email confirmed'] is True

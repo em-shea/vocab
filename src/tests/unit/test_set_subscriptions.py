@@ -142,3 +142,13 @@ def test_signing_up_to_an_unknown_list_is_refused(seeded_vocab_lists, dynamodb_t
 
     assert response['statusCode'] == 403
     assert _items(dynamodb_table, 'user-1') == []
+
+
+def test_new_user_starts_unconfirmed(seeded_vocab_lists, dynamodb_table):
+    """Anyone can sign up any address here, so it gets no daily email until its
+    owner signs in with an emailed code (models.User.email_confirmed)."""
+    import user_service
+    lambda_handler(_event(_body()), '')
+    user = next(i for i in _items(dynamodb_table, 'user-1') if i['SK'] == 'USER#user-1')
+    assert user['Email confirmed'] is False
+    assert next(u for u in user_service.get_all_users() if u.user_id == 'user-1').email_confirmed is False

@@ -467,3 +467,38 @@ class SignInSecretsNotLoggedTest(unittest.TestCase):
         logged = self._printed(verify_auth_challenge, event)
         self.assertNotIn(code, logged)
         self.assertNotIn("482913", logged)
+
+
+class VerifyMarksEmailConfirmedTest(unittest.TestCase):
+
+    def _code(self):
+        now = int(time.time())
+        return jwt.encode({"u": "user1", "iat": now, "exp": now + 600, "jti": "n", "c": "482913"},
+                          OTP_SECRET, algorithm="HS256")
+
+    def _event(self, answer):
+        return {"userPoolId": "p", "userName": "user1", "response": {}, "request": {
+            "privateChallengeParameters": {"answer": self._code()}, "challengeAnswer": answer, "session": []}}
+
+    @mock.patch('verify_auth_challenge_response.app.table')
+    @mock.patch('verify_auth_challenge_response.app.cognito_client')
+    def test_correct_code_marks_the_record_confirmed(self, cognito_mock, table_mock):
+        verify_auth_challenge(self._event("482913"), "")
+        kwargs = table_mock.update_item.call_args.kwargs
+        self.assertEqual(kwargs["Key"], {"PK": "USER#user1", "SK": "USER#user1"})
+        self.assertEqual(kwargs["ExpressionAttributeValues"], {":t": True})
+        # Never creates a partial record for someone who has not signed up yet.
+        self.assertEqual(kwargs["ConditionExpression"], "attribute_exists(PK)")
+
+    @mock.patch('verify_auth_challenge_response.app.table')
+    @mock.patch('verify_auth_challenge_response.app.cognito_client')
+    def test_wrong_code_does_not(self, cognito_mock, table_mock):
+        verify_auth_challenge(self._event("000000"), "")
+        table_mock.update_item.assert_not_called()
+
+    @mock.patch('verify_auth_challenge_response.app.table')
+    @mock.patch('verify_auth_challenge_response.app.cognito_client')
+    def test_a_table_error_does_not_fail_the_sign_in(self, cognito_mock, table_mock):
+        table_mock.update_item.side_effect = RuntimeError("boom")
+        event = verify_auth_challenge(self._event("482913"), "")
+        self.assertTrue(event["response"]["answerCorrect"])
