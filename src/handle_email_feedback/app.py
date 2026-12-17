@@ -87,7 +87,7 @@ def unsubscribe_address(email, why):
     except cognito_client.exceptions.UserNotFoundException:
         # Staging and prod share the sending domain, so the other stage's
         # addresses arrive here too. Nothing to do.
-        print(f"No user for {why} address {email}, skipping.")
+        print(f"No user for {why} address at {email.rsplit('@', 1)[-1]}, skipping.")
         return
 
     cognito_id = response['Username']

@@ -18,7 +18,6 @@ class UserNotFound(Exception):
 
 # Unsubscribe function for users that are not signed in
 def lambda_handler(event, context):
-    print(event)
 
     error_message = {
         'statusCode': 502,
@@ -56,10 +55,10 @@ def lambda_handler(event, context):
             # Answer exactly as a real unsubscribe does: a distinguishable response would
             # let an anonymous caller test whether a given email is a subscriber, and an
             # 'Error' in the log would raise UnsubscribeErrorAlarm over routine traffic.
-            print(f'no Cognito user for {event_body["email"]} - nothing to unsubscribe')
+            print('no Cognito user for this address - nothing to unsubscribe')
             return success_message
         except Exception as e:
-            print(f'Error: Failed to find user Cognito ID - {event_body}, {e} ')
+            print(f'Error: Failed to find user Cognito ID - {e} ')
             return error_message
         event_body['cognito_id'] = user_cognito_id
 
@@ -68,19 +67,18 @@ def lambda_handler(event, context):
         try:
             unsubscribe_all(date, event_body['cognito_id'])
         except Exception as e:
-            print(f'Error: Failed to unsubscribe user - {event_body}, {e} ')
+            print(f'Error: Failed to unsubscribe user - {event_body.get("cognito_id")}, {e} ')
             return error_message
     else:
         try:
             unsubscribe_single_list(date, event_body['cognito_id'], event_body['list'])
         except Exception as e:
-            print(f'Error: Failed to unsubscribe user - {event_body}, {e} ')
+            print(f'Error: Failed to unsubscribe user - {event_body.get("cognito_id")}, {e} ')
             return error_message
     
     return success_message
 
 def look_up_cognito_id(event_body):
-    print('looking up cognito id...', event_body)
     try:
         response = cognito_client.admin_get_user(
             UserPoolId=os.environ['USER_POOL_ID'],
@@ -91,7 +89,7 @@ def look_up_cognito_id(event_body):
     except ClientError as e:
         if e.response['Error']['Code'] == "UserNotFoundException":
             raise UserNotFound(event_body['email']) from e
-        print(f'Error retrieving Cognito Id for user {event_body["email"]}')
+        print('Error retrieving Cognito Id for an unsubscribe request')
         raise
 
     return response['Username']

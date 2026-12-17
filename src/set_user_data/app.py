@@ -10,7 +10,6 @@ table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(o
 # For a given user (requires sign-in), update user metadata
 def lambda_handler(event, context):
 
-    print('event', event)
     cognito_user_id = event['requestContext']['authorizer']['claims']['sub']
     print('user id',cognito_user_id)
 

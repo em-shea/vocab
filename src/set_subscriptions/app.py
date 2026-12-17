@@ -31,7 +31,6 @@ def _response(status_code, body):
 
 
 def lambda_handler(event, context):
-    print(event)
 
     event_body = json.loads(event["body"])
     date = str(datetime.datetime.now().isoformat())

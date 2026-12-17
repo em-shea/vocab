@@ -17,7 +17,6 @@ MAX_DAYS_BACK = 30
 # again rewrites the same item, so nothing accumulates. Adds items only; it never
 # reads, changes or deletes any other item.
 def lambda_handler(event, context):
-    print('event: ', event)
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
     try:
         body = json.loads(event["body"] or "{}")

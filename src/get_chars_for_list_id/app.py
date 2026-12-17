@@ -5,7 +5,6 @@ import list_word_service
 # This function is part of a state machine that generates pronunciation audio files for a given list
 
 def lambda_handler(event, context):
-    print('event ', event)
     list_id = event['list_id']
     last_word_token = event['last_word_token']
 
