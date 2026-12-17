@@ -98,8 +98,9 @@ def test_emf_line_shape(dynamodb_table, clicks_table):
     assert meta['Dimensions'] == [['Stage']]
     assert {m['Name'] for m in meta['Metrics']} >= {'Subscribers', 'PeoplePracticed', 'EmailClicks'}
     assert line['Stage'] == os.environ['STAGE']
-    # Timestamped at noon of the day it describes, so daily points line up.
-    assert datetime.fromtimestamp(line['_aws']['Timestamp'] / 1000, timezone.utc).isoformat() == f'{DAY}T12:00:00+00:00'
+    # End of the day it describes: on the right day, and under 24 hours old when the
+    # 00:30 run sends it (older points can take CloudWatch up to 48 hours to show).
+    assert datetime.fromtimestamp(line['_aws']['Timestamp'] / 1000, timezone.utc).isoformat() == f'{DAY}T23:59:59+00:00'
 
 
 def test_no_email_addresses_logged(dynamodb_table, clicks_table):
