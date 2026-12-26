@@ -17,6 +17,7 @@ table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(o
 # DATE# < HERO# < LIST# < PROGRESS < USER#, which matters for the range queries below.
 SK_USER_PREFIX = 'USER#'
 SK_LIST_PREFIX = 'LIST#'
+SK_HERO_PREFIX = 'HERO#'
 SK_DATE_PREFIX = 'DATE#'
 SK_QUIZ_MARKER = '#QUIZ#'
 SK_SENTENCE_MARKER = '#SENTENCE#'
@@ -211,6 +212,9 @@ def _format_user_data(user_data):
                 date_created = item.get('Date created', ''),
                 character_set = item.get('Character set', '')
             ))
+
+        elif sk.startswith(SK_HERO_PREFIX):
+            continue  # earned heroes are read by heroes_service
 
         else:
             print('Item does not match expected type - user, list, quiz, sentences. Item: ', item)

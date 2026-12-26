@@ -5,6 +5,7 @@ import datetime
 from boto3.dynamodb.conditions import Key
 
 import api_response
+import heroes_service
 import public_profile_service
 import ksuid_service
 
@@ -30,6 +31,7 @@ def lambda_handler(event, context):
         return api_response.response(502, f"Failed to put quiz results record.")
 
     _update_leaderboard_row(cognito_id)
+    heroes_service.sync_after_practice(table, cognito_id)
     return api_response.response(200, f"Successfully put quiz results record.")
 
 def generate_quiz_id():

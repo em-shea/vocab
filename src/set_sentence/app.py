@@ -4,6 +4,7 @@ import boto3
 from datetime import datetime, timedelta, timezone
 
 import api_response
+import heroes_service
 import public_profile_service
 import ksuid_service
 
@@ -45,6 +46,7 @@ def lambda_handler(event, context):
 
     # The id is returned so a client that sent none can update the same sentence later.
     _update_leaderboard_row(cognito_id)
+    heroes_service.sync_after_practice(table, cognito_id)
     return api_response.response(200, f"Successfully saved sentence.", {"sentence_id": body["sentence_id"], "date": date})
 
 def sentence_date(value, today):

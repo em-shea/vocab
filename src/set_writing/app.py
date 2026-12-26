@@ -4,6 +4,7 @@ import boto3
 from datetime import datetime, timedelta, timezone
 
 import api_response
+import heroes_service
 import public_profile_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
@@ -41,6 +42,7 @@ def lambda_handler(event, context):
         return api_response.response(502, "Failed to save writing practice.")
 
     _update_leaderboard_row(cognito_id)
+    heroes_service.sync_after_practice(table, cognito_id)
     return api_response.response(200, "Successfully saved writing practice.", {"date": date})
 
 

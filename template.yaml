@@ -18,7 +18,7 @@ Parameters:
     Type: String
 
 Conditions:
-  IsStaging: !Equals [!Ref Stage, staging]  # unused since cutover; kept for later stage-only resources
+  IsStaging: !Equals [!Ref Stage, staging]
 
 Resources:
 
@@ -424,6 +424,9 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetQuizResultsApi:
           Type: Api
@@ -480,6 +483,9 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetSentenceApi:
           Type: Api
@@ -515,6 +521,47 @@ Resources:
             RestApiId: !Ref VocabAppApi
             Path: /progress
             Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Layers:
+      - !Ref Layer
+
+  Heroes:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub Heroes-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/heroes
+      Description: The signed-in user's heroes and progress to the next one (writes only their own HERO# items)
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
+        - DynamoDBWritePolicy:
+           TableName: !Ref DynamoDBTable
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
+      Events:
+        GetHeroesApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /heroes
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        OpenHeroApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /heroes
+            Method: POST
             Auth:
               Authorizer: CognitoAuthorizer
       Layers:
@@ -664,6 +711,9 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetWritingApi:
           Type: Api
