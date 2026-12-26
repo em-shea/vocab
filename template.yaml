@@ -1033,8 +1033,12 @@ Resources:
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
 
+  # Audio URLs are stored in word records, quiz results and saved sentences,
+  # so keep the bucket (and its files) if the stack ever drops or replaces it.
   PronunciationAudioBucket:
     Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AccessControl: PublicRead
       BucketName: !Sub vocab-audio-${Stage}
