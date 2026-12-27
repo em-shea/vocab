@@ -373,6 +373,8 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # For the leaderboard's Heroes column. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetUserDataApi:
           Type: Api
@@ -425,7 +427,7 @@ Resources:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
           # The day heroes start for everyone (heroes_service). Empty: only people
-          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
           HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetQuizResultsApi:
@@ -484,7 +486,7 @@ Resources:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
           # The day heroes start for everyone (heroes_service). Empty: only people
-          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
           HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetSentenceApi:
@@ -533,7 +535,7 @@ Resources:
       Handler: app.lambda_handler
       Runtime: python3.13
       CodeUri: src/heroes
-      Description: The signed-in user's heroes and progress to the next one (writes only their own HERO# items)
+      Description: The signed-in user's heroes and progress to the next one (writes only their own HERO# items and leaderboard row)
       MemorySize: 256
       Timeout: 30
       Policies:
@@ -545,7 +547,7 @@ Resources:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
           # The day heroes start for everyone (heroes_service). Empty: only people
-          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
           HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         GetHeroesApi:
@@ -679,6 +681,8 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # For the leaderboard's Heroes column. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         RefreshSchedule:
           Type: Schedule
@@ -712,7 +716,7 @@ Resources:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
           # The day heroes start for everyone (heroes_service). Empty: only people
-          # switched on by scripts/turn_on_heroes.py. Same value in all four functions.
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
           HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetWritingApi:

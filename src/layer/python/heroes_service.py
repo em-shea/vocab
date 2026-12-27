@@ -32,7 +32,7 @@ import dynamodb_service
 import progress_service
 import streak_service
 
-DAYS_PER_HERO = 4
+DAYS_PER_HERO = 3  # Emily, 2026-12-27; was 4
 PAST_CREDIT_MAX = 3
 
 # Joining order, opening with Lin Chong. Add new heroes where they belong in the
@@ -94,6 +94,19 @@ def work_out(days, start, steps_on, credit=None, first_on=None):
         earned += new[DAYS_PER_HERO - 1::DAYS_PER_HERO]
     return {'credit': credit, 'first_on': first_on, 'earned': earned,
             'days': len(new) % DAYS_PER_HERO}
+
+
+def on_for_everyone(today):
+    """Whether heroes have launched (HEROES_FROM), not just for chosen people."""
+    return start_day(None, today) is not None
+
+
+def count_opened(table, cognito_id):
+    """How many heroes someone has revealed: the number their gallery shows.
+    Read-only."""
+    items = dynamodb_service.query_all_pages(
+        table, KeyConditionExpression=Key('PK').eq('USER#' + cognito_id) & Key('SK').begins_with(PREFIX))
+    return sum(1 for i in items if i['SK'] != PROGRESS_SK and i.get('Opened at'))
 
 
 def _put_new(table, item):
