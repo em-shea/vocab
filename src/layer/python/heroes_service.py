@@ -35,12 +35,15 @@ import streak_service
 DAYS_PER_HERO = 3  # Emily, 2026-12-27; was 4
 PAST_CREDIT_MAX = 3
 
-# Joining order, opening with Lin Chong. Add new heroes where they belong in the
-# story: each learner's next hero is the first one here they don't have yet.
+# The order heroes arrive in (Emily, 2026-12-27): well-known, varied stories first,
+# not the novel's joining order. Similar stories are kept apart: the treasure
+# robbery (Wu Yong, Gongsun Sheng, Liu Tang, the three Ruans) and the first
+# chiefs (Du Qian, Song Wan). Each learner's next hero is the first one here they
+# don't have yet, so a change here never takes a hero away.
 ORDER = [
-    'lin-chong', 'du-qian', 'song-wan', 'zhu-gui', 'wu-yong', 'gongsun-sheng',
-    'liu-tang', 'ruan-xiaoer', 'ruan-xiaowu', 'ruan-xiaoqi', 'hua-rong', 'qin-ming',
-    'song-jiang', 'li-kui', 'hu-sanniang', 'lu-zhishen', 'wu-song', 'yan-qing',
+    'lin-chong', 'lu-zhishen', 'hu-sanniang', 'wu-yong', 'wu-song', 'song-jiang',
+    'yan-qing', 'li-kui', 'zhu-gui', 'ruan-xiaoqi', 'hua-rong', 'du-qian',
+    'gongsun-sheng', 'ruan-xiaowu', 'qin-ming', 'liu-tang', 'song-wan', 'ruan-xiaoer',
 ]
 
 STEP_MARKERS = ('#QUIZ#', '#SENTENCE#', '#WRITING#')
