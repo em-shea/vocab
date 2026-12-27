@@ -26,8 +26,9 @@ def clicks_table(aws):
     return boto3.resource('dynamodb', region_name='us-east-1').Table(os.environ['CLICKS_TABLE'])
 
 
-def user(table, uid, email, created, last_login=None, daily_email=True):
-    table.put_item(Item={'PK': f'USER#{uid}', 'SK': f'USER#{uid}', 'GSI1PK': 'USER', 'GSI1SK': f'USER#{uid}',
+def user(table, uid, email, created, last_login=None, daily_email=True, confirmed=None):
+    extra = {} if confirmed is None else {'Email confirmed': confirmed}
+    table.put_item(Item={**extra, 'PK': f'USER#{uid}', 'SK': f'USER#{uid}', 'GSI1PK': 'USER', 'GSI1SK': f'USER#{uid}',
                          'Email address': email, 'Date created': created,
                          'Last login': last_login or created, 'Daily email': daily_email})
 
@@ -64,6 +65,14 @@ def test_counts_yesterday(dynamodb_table, clicks_table):
     user(t, 'c', 'c@x.com', f'{BEFORE}T10:00:00')
     sub(t, 'c', 'unsubscribed', unsubscribed=f'{DAY}T12:00:00')
 
+    # Signed up but never confirmed: only in UnconfirmedSignUps.
+    user(t, 'bot', 'bot@x.com', f'{DAY}T08:00:00', confirmed=False)
+    sub(t, 'bot', 'subscribed')
+    user(t, 'bot2', 'bot2@x.com', f'{BEFORE}T08:00:00', confirmed=False)
+    sub(t, 'bot2', 'unsubscribed', unsubscribed=f'{DAY}T12:00:00')
+    user(t, 'd', 'd@x.com', f'{BEFORE}T08:00:00', confirmed=True)
+    sub(t, 'd', 'subscribed')
+
     practice(t, 'a', f'DATE#{DAY}#QUIZ#1')
     practice(t, 'a', f'DATE#{DAY}#QUIZ#2')
     practice(t, 'a', f'DATE#{DAY}#WRITING#1')
@@ -83,7 +92,8 @@ def test_counts_yesterday(dynamodb_table, clicks_table):
     values, line = run()
 
     assert values == {
-        'Subscribers': 2, 'EmailSubscribers': 1, 'NewAccounts': 1, 'Unsubscribed': 1, 'SignedIn': 2,
+        'ConfirmedSubscribers': 3, 'ConfirmedEmailSubscribers': 2, 'ConfirmedSignUps': 1,
+        'UnconfirmedSignUps': 1, 'Unsubscribed': 1, 'PeopleSignedIn': 2,
         'PeoplePracticed': 2, 'QuizzesSaved': 2, 'SentencesSaved': 1, 'StrokeOrderSaved': 1,
         'EmailClicks': 2, 'PeopleClicked': 1,
     }
@@ -96,7 +106,7 @@ def test_emf_line_shape(dynamodb_table, clicks_table):
     meta = line['_aws']['CloudWatchMetrics'][0]
     assert meta['Namespace'] == 'Haohaotiantian'
     assert meta['Dimensions'] == [['Stage']]
-    assert {m['Name'] for m in meta['Metrics']} >= {'Subscribers', 'PeoplePracticed', 'EmailClicks'}
+    assert {m['Name'] for m in meta['Metrics']} >= {'ConfirmedSubscribers', 'PeoplePracticed', 'EmailClicks'}
     assert line['Stage'] == os.environ['STAGE']
     # End of the day it describes: on the right day, and under 24 hours old when the
     # 00:30 run sends it (older points can take CloudWatch up to 48 hours to show).
