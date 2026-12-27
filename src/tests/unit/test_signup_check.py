@@ -32,7 +32,9 @@ FAKE = [
 
 
 def ask(user_agent):
-    result = lambda_handler({'requestContext': {'identity': {'userAgent': user_agent}}}, None)
+    # As API Gateway sends it: 'identity' has lost any quotation marks.
+    result = lambda_handler({'headers': {'User-Agent': user_agent} if user_agent else None,
+                             'requestContext': {'identity': {'userAgent': (user_agent or '').strip('"') or None}}}, None)
     return result['statusCode'], json.loads(result['body'])['data']
 
 
