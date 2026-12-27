@@ -81,7 +81,7 @@ def test_finishing_getting_started_brings_the_first_hero_once(table):
         r = sync(table, USER, day(n))
         assert names(r) == ['lin-chong'] and r['next']['days'] == n and not r['earned_today']
     practice(table, 4)
-    assert names(sync(table, USER, day(4))) == ['lin-chong', 'du-qian']
+    assert names(sync(table, USER, day(4))) == ['lin-chong', 'lu-zhishen']
 
 
 def test_finishing_getting_started_after_the_first_hero_adds_nothing(table):
@@ -207,11 +207,11 @@ def test_opening_heroes_through_the_api(table, monkeypatch):
     for n in range(8):
         table.put_item(Item={'PK': PK, 'SK': f'DATE#2020-01-0{n + 1}#QUIZ#x'})
     assert _data(lambda_handler(_event('GET'), ''))['unopened'] == 2
-    r = _data(lambda_handler(_event('POST', '{"hero": "du-qian"}'), ''))
+    r = _data(lambda_handler(_event('POST', '{"hero": "lu-zhishen"}'), ''))
     assert r['unopened'] == 1 and [h['opened'] for h in r['heroes']] == [False, True]
-    opened = [i for i in hero_items(table) if i['SK'] == 'HERO#du-qian']
-    _data(lambda_handler(_event('POST', '{"hero": "du-qian"}'), ''))
-    assert [i for i in hero_items(table) if i['SK'] == 'HERO#du-qian'] == opened
+    opened = [i for i in hero_items(table) if i['SK'] == 'HERO#lu-zhishen']
+    _data(lambda_handler(_event('POST', '{"hero": "lu-zhishen"}'), ''))
+    assert [i for i in hero_items(table) if i['SK'] == 'HERO#lu-zhishen'] == opened
 
 
 @pytest.mark.parametrize('body, status', [
