@@ -74,6 +74,7 @@ def test_badges():
     assert svc.badges({'Founding tester': True}, [], 0) == ['founding_tester', 'new_user']
     # On the leaderboard was dropped when everyone joined it (Emily, 2026-12-10).
     assert svc.badges({'Public handle': 'abc23456'}, [], 0) == ['new_user']
+    assert svc.badges({}, [], 0, heroes=1) == ['new_user', 'first_hero']
 
 
 def test_week_counts_monday_to_today_only():
@@ -206,8 +207,10 @@ def test_leaderboard_counts_revealed_heroes_once_heroes_have_launched(dynamodb_t
     for hero in ('lin-chong', 'du-qian'):
         dynamodb_table.put_item(Item={'PK': 'USER#a', 'SK': f'HERO#{hero}', 'Earned on': today.isoformat()})
     dynamodb_table.put_item(Item={'PK': 'USER#a', 'SK': 'HERO#PROGRESS', 'Past credit': 2, 'Started on': '2026-01-01'})
-    assert svc.refresh_leaderboard(dynamodb_table)['entries'][0]['heroes'] == 0
+    row = svc.refresh_leaderboard(dynamodb_table)['entries'][0]
+    assert row['heroes'] == 0 and 'first_hero' not in row['badges']
     # Revealing one shows at once, without waiting for the rebuild.
     event = {**_event('a', {'hero': 'lin-chong'}), 'httpMethod': 'POST'}
     assert heroes_handler(event, '')['statusCode'] == 200
-    assert svc.get_leaderboard(dynamodb_table)['entries'][0]['heroes'] == 1
+    row = svc.get_leaderboard(dynamodb_table)['entries'][0]
+    assert row['heroes'] == 1 and 'first_hero' in row['badges']

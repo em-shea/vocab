@@ -251,9 +251,16 @@ def test_every_function_that_needs_it_has_the_launch_day_in_the_template():
     template = (Path(__file__).parents[3] / 'template.yaml').read_text()
     blocks = re.split(r'\n  (?=[A-Za-z0-9]+:\n    Type:)', template)
     values = {b.split(':')[0]: re.search(r'HEROES_FROM: (.*)', b) for b in blocks
-              if re.search(r'CodeUri: src/(heroes|set_quiz_results|set_sentence|set_writing|set_user_data|get_leaderboard)\n', b)}
-    assert len(values) == 6 and all(values.values())
+              if re.search(r'CodeUri: src/(heroes|set_quiz_results|set_sentence|set_writing|set_user_data|get_leaderboard|send_daily_email)\n', b)}
+    assert len(values) == 7 and all(values.values())
     assert len({m.group(1) for m in values.values()}) == 1
+
+
+def test_counting_heroes_never_breaks_a_screen_or_the_email():
+    class Broken:
+        def query(self, **_):
+            raise RuntimeError('no table')
+    assert heroes_service.opened_or_zero(Broken(), USER) == 0
 
 
 def test_hero_items_do_not_disturb_the_user_record(table):

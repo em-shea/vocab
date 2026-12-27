@@ -128,5 +128,11 @@ def test_returns_the_badges_earned(seeded_vocab_lists, dynamodb_table):
     _quiz(dynamodb_table, _day(30), [('W1', True)])
     _proficient_extras(dynamodb_table, 'W1', _day(40))
     assert _body(lambda_handler(_event(), ''))['badges'] == ['new_user', 'first_quiz', 'first_sentence', 'first_stroke_order']
+    # First hero counts once the hero has been revealed, not when it arrives.
+    hero = {'PK': f'USER#{USER}', 'SK': 'HERO#lin-chong', 'Earned on': _day(1)}
+    dynamodb_table.put_item(Item=hero)
+    assert 'first_hero' not in _body(lambda_handler(_event(), ''))['badges']
+    dynamodb_table.put_item(Item={**hero, 'Opened at': _day(0)})
+    assert _body(lambda_handler(_event(), ''))['badges'][-1] == 'first_hero'
 
 

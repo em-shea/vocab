@@ -40,6 +40,7 @@ BADGES = [
     'first_quiz',
     'first_sentence',
     'first_stroke_order',
+    'first_hero',  # Emily, 2026-12-27
 ]
 
 
@@ -93,7 +94,8 @@ def set_public(table, cognito_id, public):
     return {'public': bool(public), 'handle': handle}
 
 
-def badges(user_item, items, best_streak):
+def badges(user_item, items, best_streak, heroes=0):
+    """The badges earned. `heroes` is how many heroes they have revealed."""
     kinds = set()
     for item in items:
         sk = item.get('SK', '')
@@ -110,6 +112,7 @@ def badges(user_item, items, best_streak):
         'first_quiz': 'quiz' in kinds,
         'first_sentence': 'sentence' in kinds,
         'first_stroke_order': 'writing' in kinds,
+        'first_hero': heroes > 0,
     }
     return [b for b in BADGES if earned[b]]
 
@@ -152,7 +155,7 @@ def summary(table, handle, cognito_id, today):
         'name_pinyin': pinyin,
         'joined': str(user.get('Date created') or '')[:7] or None,
         'streak': {'current': streak['current'], 'best': streak['best']},
-        'badges': badges(user, items, streak['best']),
+        'badges': badges(user, items, streak['best'], heroes.get('heroes', 0)),
         'week': week_activity(items, today),
         # Monday to Sunday before this week; used for last week's top 3.
         '_last_week': week_activity(items, week_start(today) - timedelta(days=1),

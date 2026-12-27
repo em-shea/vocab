@@ -7,6 +7,7 @@ import vocab_list_service
 import progress_service
 import streak_service
 import public_profile_service
+import heroes_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
@@ -35,5 +36,6 @@ def lambda_handler(event, context):
         "lists": rows,
         "proficient_rule": progress_service.PROFICIENT,
         "streak": streak,
-        "badges": public_profile_service.badges({'Founding tester': user.founding_tester, 'Public handle': user.public_handle}, items, streak['best']),
+        "badges": public_profile_service.badges({'Founding tester': user.founding_tester, 'Public handle': user.public_handle}, items, streak['best'],
+                                               heroes_service.opened_or_zero(table, cognito_id)),
     })
