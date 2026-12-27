@@ -25,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 from boto3.dynamodb.conditions import Key
 
 import dynamodb_service
+import heroes_service
 import progress_service
 import streak_service
 
@@ -141,7 +142,11 @@ def summary(table, handle, cognito_id, today):
     items = progress_service.activity_items(table, cognito_id)
     streak = streak_service.get_streak(items, today)
     name, pinyin = _name(user)
+    # Left out until heroes launch for everyone, so the site shows no column.
+    heroes = ({'heroes': heroes_service.count_opened(table, cognito_id)}
+              if heroes_service.on_for_everyone(today) else {})
     return {
+        **heroes,
         'handle': handle,
         'name': name,
         'name_pinyin': pinyin,
@@ -268,7 +273,7 @@ def get_leaderboard(table, today=None, now=None):
 
 def update_my_row(table, cognito_id, today=None):
     """Recompute one person's row in the cached leaderboard. Called after they
-    save practice or change their name. No cache for today means nothing to
+    save practice, change their name or reveal a hero. No cache for today means nothing to
     update: the next visit rebuilds it with this person included. Writes only
     the cache item."""
     today = today or datetime.now(timezone.utc).date()

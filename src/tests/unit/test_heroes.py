@@ -1,4 +1,4 @@
-"""Earning heroes: a hero every four practice days, the first from Getting started."""
+"""Earning heroes: a hero every three practice days, the first from Getting started."""
 import json
 import re
 from datetime import date, timedelta
@@ -61,13 +61,13 @@ def test_nothing_happens_while_heroes_are_off(table, monkeypatch):
     assert hero_items(table) == []
 
 
-def test_first_hero_after_four_practice_days(table):
-    for n in range(3):
+def test_first_hero_after_three_practice_days(table):
+    for n in range(2):
         practice(table, n)
         r = sync(table, USER, day(n))
-        assert names(r) == [] and r['next'] == {'days': n + 1, 'days_needed': 4, 'days_left': 3 - n, 'first': True}
-    practice(table, 3)
-    r = sync(table, USER, day(3))
+        assert names(r) == [] and r['next'] == {'days': n + 1, 'days_needed': 3, 'days_left': 2 - n, 'first': True}
+    practice(table, 2)
+    r = sync(table, USER, day(2))
     assert names(r) == ['lin-chong'] and r['earned_today'] and r['unopened'] == 1
     assert r['next']['days'] == 0
 
@@ -76,21 +76,21 @@ def test_finishing_getting_started_brings_the_first_hero_once(table):
     getting_started(table, 0)
     r = sync(table, USER, day(0))
     assert names(r) == ['lin-chong'] and r['earned_today'] and r['next']['days'] == 0
-    for n in range(1, 4):
+    for n in range(1, 3):
         practice(table, n)
         r = sync(table, USER, day(n))
         assert names(r) == ['lin-chong'] and r['next']['days'] == n and not r['earned_today']
-    practice(table, 4)
-    assert names(sync(table, USER, day(4))) == ['lin-chong', 'lu-zhishen']
+    practice(table, 3)
+    assert names(sync(table, USER, day(3))) == ['lin-chong', 'lu-zhishen']
 
 
 def test_finishing_getting_started_after_the_first_hero_adds_nothing(table):
-    for n in range(4):
+    for n in range(3):
         practice(table, n)
         sync(table, USER, day(n))
-    practice(table, 4, 'SENTENCE')
-    practice(table, 4, 'WRITING')
-    r = sync(table, USER, day(4))
+    practice(table, 3, 'SENTENCE')
+    practice(table, 3, 'WRITING')
+    r = sync(table, USER, day(3))
     assert names(r) == ['lin-chong'] and r['next']['days'] == 1
 
 
@@ -144,14 +144,13 @@ def test_practicing_the_same_word_again_keeps_the_earlier_day(table):
 def test_redoing_a_getting_started_step_does_not_move_the_first_hero(table):
     getting_started(table, 0)
     sync(table, USER, day(0))
-    for n in (1, 2):
-        practice(table, n)
-        sync(table, USER, day(n))
-    practice(table, 0, 'WRITING', written=3)
-    assert sync(table, USER, day(3))['next']['days'] == 3
+    practice(table, 1)
+    sync(table, USER, day(1))
+    practice(table, 0, 'WRITING', written=2)
+    assert sync(table, USER, day(2))['next']['days'] == 2
 
 
-@pytest.mark.parametrize('past_days, heroes', [(3, 0), (4, 1), (7, 1), (8, 2), (12, 3), (40, 3)])
+@pytest.mark.parametrize('past_days, heroes', [(2, 0), (3, 1), (5, 1), (6, 2), (9, 3), (40, 3)])
 def test_past_practice_gives_up_to_three_heroes(table, past_days, heroes):
     for n in range(past_days):
         practice(table, -1 - n)
@@ -177,13 +176,25 @@ def test_past_credit_is_fixed_the_first_time(table):
 
 def test_having_every_hero_and_then_one_is_added(table, monkeypatch):
     getting_started(table, 0)
-    for n in range(1, 73):
+    for n in range(1, 55):
         practice(table, n)
-    r = sync(table, USER, day(72))
+    r = sync(table, USER, day(54))
     assert names(r) == ORDER and r['all_joined'] and r['total'] == 18
     monkeypatch.setattr(heroes_service, 'ORDER', ORDER[:7] + ['bai-sheng'] + ORDER[7:])
-    r = sync(table, USER, day(73))
+    r = sync(table, USER, day(55))
     assert len(r['heroes']) == 19 and 'bai-sheng' in names(r) and r['unopened'] == 19
+
+
+def test_a_shorter_wait_keeps_the_heroes_and_days_already_counted(table, monkeypatch):
+    monkeypatch.setattr(heroes_service, 'DAYS_PER_HERO', 4)
+    getting_started(table, 0)
+    for n in range(1, 8):
+        practice(table, n)
+    r = sync(table, USER, day(7))
+    assert names(r) == ORDER[:2] and r['next']['days'] == 3
+    monkeypatch.setattr(heroes_service, 'DAYS_PER_HERO', 3)
+    r = sync(table, USER, day(7))
+    assert names(r) == ORDER[:3] and r['next']['days'] == 1
 
 
 def test_changing_the_order_never_takes_a_hero_away(table, monkeypatch):
@@ -236,12 +247,12 @@ def test_saving_practice_counts_the_day_and_a_hero_error_never_fails_it(table, m
     assert save(event, '')['statusCode'] == 200
 
 
-def test_every_saving_function_has_the_launch_day_in_the_template():
+def test_every_function_that_needs_it_has_the_launch_day_in_the_template():
     template = (Path(__file__).parents[3] / 'template.yaml').read_text()
     blocks = re.split(r'\n  (?=[A-Za-z0-9]+:\n    Type:)', template)
     values = {b.split(':')[0]: re.search(r'HEROES_FROM: (.*)', b) for b in blocks
-              if re.search(r'CodeUri: src/(heroes|set_quiz_results|set_sentence|set_writing)\n', b)}
-    assert len(values) == 4 and all(values.values())
+              if re.search(r'CodeUri: src/(heroes|set_quiz_results|set_sentence|set_writing|set_user_data|get_leaderboard)\n', b)}
+    assert len(values) == 6 and all(values.values())
     assert len({m.group(1) for m in values.values()}) == 1
 
 
