@@ -1,4 +1,5 @@
 """Tests for the four Cognito custom-auth trigger lambdas (passwordless OTP flow)."""
+import json
 import os
 import time
 import unittest
@@ -8,6 +9,7 @@ import boto3
 import jwt
 import pytest
 
+import signup_check
 from create_auth_challenge.app import lambda_handler as create_auth_challenge
 from define_auth_challenge.app import lambda_handler as define_auth_challenge
 from pre_sign_up.app import lambda_handler as pre_sign_up
@@ -21,6 +23,22 @@ class PreSignUpTest(unittest.TestCase):
     def test_auto_confirms_user(self):
         event = pre_sign_up({"response": {}}, "")
         self.assertTrue(event["response"]["autoConfirmUser"])
+
+    @mock.patch.dict(os.environ, {'SIGNUP_CHECK': 'enforce'})
+    def test_enforced_with_a_token(self):
+        event = pre_sign_up({"request": {"clientMetadata": {"signupToken": signup_check.new_token()}},
+                             "response": {}}, "")
+        self.assertTrue(event["response"]["autoConfirmUser"])
+
+    @mock.patch.dict(os.environ, {'SIGNUP_CHECK': 'enforce'})
+    def test_enforced_without_a_token_refuses_and_counts(self):
+        for request in ({}, {"clientMetadata": None}, {"clientMetadata": {"signupToken": "1.x"}}):
+            request["userAttributes"] = {"email": "someone@example.com"}
+            with mock.patch('builtins.print') as printed, self.assertRaises(Exception):
+                pre_sign_up({"request": request, "response": {}}, "")
+            line = printed.call_args.args[0]
+            self.assertEqual(json.loads(line)["SignUpsBlocked"], 1)
+            self.assertNotIn('@', line)
 
 
 class DefineAuthChallengeTest(unittest.TestCase):

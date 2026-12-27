@@ -11,10 +11,15 @@ CloudWatch can take up to 48 hours to return data points stamped more than 24
 hours before they were sent, and noon of yesterday is already 12 hours past that
 line by the 00:30 run.
 
-Totals (as of the run):  Subscribers, EmailSubscribers
-For the day before:      NewAccounts, Unsubscribed, SignedIn, PeoplePracticed,
-                         QuizzesSaved, SentencesSaved, StrokeOrderSaved,
-                         EmailClicks, PeopleClicked
+Totals (as of the run):  ConfirmedSubscribers, ConfirmedEmailSubscribers
+For the day before:      ConfirmedSignUps, UnconfirmedSignUps, Unsubscribed,
+                         PeopleSignedIn, PeoplePracticed, QuizzesSaved,
+                         SentencesSaved, StrokeOrderSaved, EmailClicks, PeopleClicked
+
+Someone who signed up but never signed in with the emailed code ('Email confirmed'
+false; mostly bots) is counted only in UnconfirmedSignUps. Until 2026-12-27 the
+metrics Subscribers, EmailSubscribers, NewAccounts and SignedIn included them; the
+new names keep those numbers off the same lines.
 """
 import json
 import os
@@ -62,14 +67,19 @@ def user_metrics(day):
         elif item['SK'].startswith('LIST#'):
             subs[item['PK']].append(item)
 
-    subscribed = {pk for pk in users if any(s.get('Status') == 'subscribed' for s in subs[pk])}
+    # As send_daily_email: only an explicit False is unconfirmed.
+    confirmed = {pk for pk, u in users.items() if u.get('Email confirmed', True) is not False}
+    created = {pk for pk, u in users.items() if str(u.get('Date created', ''))[:10] == day}
+    subscribed = {pk for pk in confirmed if any(s.get('Status') == 'subscribed' for s in subs[pk])}
     values = {
-        'Subscribers': len(subscribed),
-        'EmailSubscribers': sum(1 for pk in subscribed if users[pk].get('Daily email', True) is not False),
-        'NewAccounts': sum(1 for u in users.values() if str(u.get('Date created', ''))[:10] == day),
-        'Unsubscribed': sum(1 for pk in users
+        'ConfirmedSubscribers': len(subscribed),
+        'ConfirmedEmailSubscribers': sum(1 for pk in subscribed if users[pk].get('Daily email', True) is not False),
+        'ConfirmedSignUps': len(created & confirmed),
+        'UnconfirmedSignUps': len(created - confirmed),
+        'Unsubscribed': sum(1 for pk in confirmed
                             if any(str(s.get('Date unsubscribed', ''))[:10] == day for s in subs[pk])),
-        'SignedIn': sum(1 for u in users.values() if str(u.get('Last login', ''))[:10] == day),
+        # Signing up sets 'Last login' too, so unconfirmed accounts are left out.
+        'PeopleSignedIn': sum(1 for pk in confirmed if str(users[pk].get('Last login', ''))[:10] == day),
         'PeoplePracticed': 0,
         **{name: 0 for name in KINDS.values()},
     }
