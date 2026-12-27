@@ -42,9 +42,13 @@ PAST_CREDIT_MAX = 3
 # don't have yet, so a change here never takes a hero away.
 ORDER = [
     'lin-chong', 'lu-zhishen', 'hu-sanniang', 'wu-yong', 'wu-song', 'song-jiang',
-    'yan-qing', 'li-kui', 'zhu-gui', 'ruan-xiaoqi', 'hua-rong', 'du-qian',
-    'gongsun-sheng', 'ruan-xiaowu', 'qin-ming', 'liu-tang', 'song-wan', 'ruan-xiaoer',
+    'zhu-gui', 'li-kui', 'ruan-xiaoqi', 'hua-rong', 'du-qian', 'gongsun-sheng',
+    'ruan-xiaowu', 'qin-ming', 'liu-tang', 'song-wan', 'ruan-xiaoer',
 ]
+# Taken out for now, so nobody new gets them. Anyone who already has one keeps it
+# and can still open it. Yan Qing: his sprite needs work (Emily, 2026-12-27); he
+# was 7th, between Song Jiang and Li Kui.
+RESTING = ['yan-qing']
 
 STEP_MARKERS = ('#QUIZ#', '#SENTENCE#', '#WRITING#')
 PREFIX = 'HERO#'
@@ -181,7 +185,7 @@ def sync(table, cognito_id, today=None):
         'enabled': True,
         'heroes': heroes,
         'unopened': sum(not h['opened'] for h in heroes),
-        'total': len(ORDER),
+        'total': len(ORDER) + sum(h in RESTING for h in owned),
         'all_joined': not waiting,
         'next': {
             'days': result['days'],
@@ -206,7 +210,7 @@ def sync_after_practice(table, cognito_id):
 
 def open_hero(table, cognito_id, hero):
     """Mark a hero as revealed. False if the user hasn't earned that hero."""
-    if hero not in ORDER:
+    if hero not in ORDER + RESTING:
         return False
     try:
         table.update_item(

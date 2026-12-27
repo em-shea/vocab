@@ -80,7 +80,7 @@ def main():
     elif args.reset:
         reset(table, pk)
     items = hero_items(table, pk)
-    for item in sorted(heroes_of(items), key=lambda i: heroes_service.ORDER.index(i['SK'][len(heroes_service.PREFIX):])):
+    for item in sorted(heroes_of(items), key=lambda i: (heroes_service.ORDER + heroes_service.RESTING).index(i['SK'][len(heroes_service.PREFIX):])):
         print(f"{item['SK'][len(heroes_service.PREFIX):]:<16}{'opened' if item.get('Opened at') else 'in the inbox'}")
     if not items:
         print('No heroes yet. Reload the site to start.')

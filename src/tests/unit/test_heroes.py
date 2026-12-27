@@ -179,10 +179,23 @@ def test_having_every_hero_and_then_one_is_added(table, monkeypatch):
     for n in range(1, 55):
         practice(table, n)
     r = sync(table, USER, day(54))
-    assert names(r) == ORDER and r['all_joined'] and r['total'] == 18
+    assert names(r) == ORDER and r['all_joined'] and r['total'] == 17
     monkeypatch.setattr(heroes_service, 'ORDER', ORDER[:7] + ['bai-sheng'] + ORDER[7:])
     r = sync(table, USER, day(55))
-    assert len(r['heroes']) == 19 and 'bai-sheng' in names(r) and r['unopened'] == 19
+    assert len(r['heroes']) == 18 and 'bai-sheng' in names(r) and r['unopened'] == 18
+
+
+def test_a_hero_taken_out_for_now_stays_with_whoever_has_him(table, monkeypatch):
+    getting_started(table, 0)
+    monkeypatch.setattr(heroes_service, 'ORDER', ['yan-qing'] + ORDER)
+    monkeypatch.setattr(heroes_service, 'RESTING', [])
+    assert names(sync(table, USER, day(0))) == ['yan-qing']
+    monkeypatch.setattr(heroes_service, 'ORDER', ORDER)
+    monkeypatch.setattr(heroes_service, 'RESTING', ['yan-qing'])
+    assert 'yan-qing' not in ORDER
+    r = sync(table, USER, day(0))
+    assert names(r) == ['yan-qing'] and r['total'] == 18
+    assert heroes_service.open_hero(table, USER, 'yan-qing')
 
 
 def test_a_shorter_wait_keeps_the_heroes_and_days_already_counted(table, monkeypatch):
