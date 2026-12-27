@@ -12,7 +12,7 @@ The rules are at the top of `src/layer/python/heroes_service.py`. While heroes a
   "unopened": 0,
   "total": 18,
   "all_joined": false,
-  "next": {"days": 1, "days_needed": 4, "days_left": 3, "first": false},
+  "next": {"days": 1, "days_needed": 3, "days_left": 2, "first": false},
   "earned_today": false,
   "practiced_today": true
 }
