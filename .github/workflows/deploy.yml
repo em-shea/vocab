@@ -6,6 +6,13 @@ on:
       - master
       - staging
 
+# One deploy at a time for each branch, so an older one can't finish last and
+# put the previous version back (it did on staging, 2026-12-26). Never cancels a
+# deploy that has started; if several wait, only the newest runs.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
