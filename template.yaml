@@ -1232,8 +1232,8 @@ Resources:
           STAGE: !Ref Stage
           OTP_SECRET_KEY: !Ref OTPSecretKey
           # 'enforce' refuses sign-ups without a token from GET /signup_token; 'log'
-          # only counts them. Prod changes to 'enforce' once the live site sends it.
-          SIGNUP_CHECK: !If [IsStaging, enforce, log]
+          # only counts them.
+          SIGNUP_CHECK: enforce
       Layers:
       - !Ref Layer
 
