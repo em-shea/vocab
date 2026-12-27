@@ -99,6 +99,11 @@ def main():
             subs[item['PK']].append(item)
     email_of = {pk: str(u.get('Email address', '')).lower() for pk, u in users.items()}
     users = {pk: u for pk, u in users.items() if email_of[pk] not in skip}
+    # Signed up but never signed in with the emailed code: mostly bots, and not sent
+    # the daily email. Counted on their own line and left out of the rest.
+    unconfirmed = {pk for pk, u in users.items() if u.get('Email confirmed', True) is False}
+    unconfirmed_new = sum(1 for pk in unconfirmed if str(users[pk].get('Date created', ''))[:10] >= since)
+    users = {pk: u for pk, u in users.items() if pk not in unconfirmed}
     subscribed = {pk for pk in users if any(s.get('Status') == 'subscribed' for s in subs[pk])}
     mailed = {pk for pk in subscribed if users[pk].get('Daily email', True) is not False}
     new = {pk for pk, u in users.items() if str(u.get('Date created', ''))[:10] >= since}
@@ -108,7 +113,7 @@ def main():
 
     heading('People')
     print(f'Subscribed to at least one list now: {len(subscribed)} ({len(mailed)} by daily email)')
-    print(f'New accounts since launch:           {len(new)}')
+    print(f'New accounts since launch:           {len(new)} (and {unconfirmed_new} never confirmed, left out)')
     print(f'Unsubscribed from everything:        {len(left)}')
     print(f'Last login on or after launch day:   {len(signed_in)} ({len(signed_in - new)} existing accounts)')
 
