@@ -247,3 +247,10 @@ def test_chinese_emails_end_with_a_switch_to_english_link():
     assert 'Switch these emails to English' in cn and '/profile?lang=en&amp;keep=1' in cn
     en = email_v2.build(SITE, TODAY, _user(), [email_v2.word_card(SITE, _sub(), WORD, None)], '#')
     assert 'Switch these emails to English' not in en
+
+
+def test_first_hero_badge_has_its_picture_and_name():
+    for lang, name in (('en', 'First hero'), ('cn', '第一位好汉')):
+        html = email_v2.build(SITE, TODAY, _user(), [email_v2.word_card(SITE, _sub(), WORD, None)], '#',
+                              streak=STREAK, rank=None, badges=['new_user', 'first_hero'], lang=lang)
+        assert 'badges/first_hero.jpg' in html and f'alt="{name}"' in html

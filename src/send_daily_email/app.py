@@ -13,6 +13,7 @@ import review_word_service
 import progress_service
 import streak_service
 import public_profile_service
+import heroes_service
 import email_v2
 import example_sentences
 from email_message import send_html_email
@@ -210,8 +211,12 @@ def assemble_v2_content(user, todays_words, announcement, ranks):
 
     items = progress_service.activity_items(table, user.user_id)
     streak = streak_service.get_streak(items) if items else None
+    # For the First hero badge, once heroes launch for everyone.
+    heroes = (heroes_service.opened_or_zero(table, user.user_id)
+              if heroes_service.on_for_everyone(datetime.utcnow().date()) else 0)
     badges = public_profile_service.badges({'Founding tester': user.founding_tester, 'Public handle': user.public_handle}, items,
-                                           streak['best'] if streak else 0)
+                                           streak['best'] if streak else 0,
+                                           heroes)
     on_board = bool(user.public_profile and user.public_handle)
     rank = (ranks or {}).get('ranks', {}).get(user.public_handle) if on_board else None
     week = (ranks or {}).get('week', 'this')

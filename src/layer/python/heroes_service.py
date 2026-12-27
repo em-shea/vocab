@@ -112,6 +112,17 @@ def count_opened(table, cognito_id):
     return sum(1 for i in items if i['SK'] != PROGRESS_SK and i.get('Opened at'))
 
 
+def opened_or_zero(table, cognito_id):
+    """count_opened for screens and emails that heroes must never break: 0 if
+    it can't be read."""
+    try:
+        return count_opened(table, cognito_id)
+    except Exception as e:
+        print(f"Warning: heroes not counted - {cognito_id}.")
+        print(e)
+        return 0
+
+
 def _put_new(table, item):
     try:
         table.put_item(Item=item, ConditionExpression='attribute_not_exists(PK)')

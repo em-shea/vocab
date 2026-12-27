@@ -117,6 +117,8 @@ Resources:
           EMAIL_DESIGN: v2
           # Click tracking on both stages since cutover (2026-12-11).
           SES_CONFIGURATION_SET: !Ref EmailConfigurationSet
+          # For the First hero badge. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Layers:
       - !Ref Layer
 
