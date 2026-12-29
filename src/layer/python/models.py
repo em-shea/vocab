@@ -105,3 +105,6 @@ class User:
     # Records from before this field existed have no attribute and count as
     # confirmed: ~140 long-time subscribers never signed in to the web app.
     email_confirmed: bool = True
+    # The quiz page's settings (Emily, 2026-12-29): list_id, date_range,
+    # question_quantity and writing. None until the learner first sets them.
+    quiz_settings: Optional [dict] = None
