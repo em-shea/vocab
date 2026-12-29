@@ -49,6 +49,9 @@ class Quiz:
     quiz_data: List[QuizQuestionData]
     question_quantity: int
     correct_answers: int
+    # The time it was saved (UTC), read from quiz_id; date_created is only the day.
+    # Tells a quiz from before the day's word was sent (20:00 UTC) from one after.
+    created_at: Optional[str] = None
 
 @dataclass
 class Sentence:
