@@ -49,6 +49,9 @@ class Quiz:
     quiz_data: List[QuizQuestionData]
     question_quantity: int
     correct_answers: int
+    # The time it was saved (UTC), read from quiz_id; date_created is only the day.
+    # Tells a quiz from before the day's word was sent (20:00 UTC) from one after.
+    created_at: Optional[str] = None
 
 @dataclass
 class Sentence:
@@ -105,3 +108,6 @@ class User:
     # Records from before this field existed have no attribute and count as
     # confirmed: ~140 long-time subscribers never signed in to the web app.
     email_confirmed: bool = True
+    # The quiz page's settings (Emily, 2026-12-29): list_id, date_range,
+    # question_quantity and writing. None until the learner first sets them.
+    quiz_settings: Optional [dict] = None

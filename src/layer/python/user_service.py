@@ -1,6 +1,7 @@
 import os
 import boto3
 from datetime import datetime, timedelta
+from decimal import Decimal
 from boto3.dynamodb.conditions import Key
 from models import User, Subscription, Quiz, Sentence, Writing
 from review_word_service import format_word_body
@@ -121,6 +122,13 @@ def group_users_and_subs(dynamo_response):
     # print('grouped: ', grouped_user_and_subs)
     return grouped_user_and_subs
 
+def _format_quiz_settings(settings):
+    """DynamoDB returns numbers as Decimal, which json.dumps refuses."""
+    if not settings:
+        return None
+    return {key: int(value) if isinstance(value, Decimal) else value for key, value in settings.items()}
+
+
 def _format_user_data(user_data):
 
     user = User(
@@ -165,6 +173,7 @@ def _format_user_data(user_data):
             user.feature_updates = bool(item.get('Feature updates', True))
             user.daily_email = bool(item.get('Daily email', True))
             user.email_confirmed = item.get('Email confirmed', True) is not False
+            user.quiz_settings = _format_quiz_settings(item.get('Quiz settings'))
 
         # If Dynamo item is a list subscription, add the list to the user's lists dict
         elif sk.startswith(SK_LIST_PREFIX):
