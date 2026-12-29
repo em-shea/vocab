@@ -123,10 +123,11 @@ def sent_word_ids(table, list_id, since):
 
 
 def activity_items(table, cognito_id):
-    """Every dated activity item of the user: quizzes, sentences, stroke practice."""
+    """Every dated activity item of the user: quizzes, sentences, stroke practice
+    (DATE#...), and the practice days (DAY#..., practice_service)."""
     return dynamodb_service.query_all_pages(
         table,
-        KeyConditionExpression=Key('PK').eq('USER#' + cognito_id) & Key('SK').begins_with('DATE#'),
+        KeyConditionExpression=Key('PK').eq('USER#' + cognito_id) & Key('SK').between('DATE#', 'DAY#~'),
     )
 
 

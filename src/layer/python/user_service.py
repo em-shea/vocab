@@ -15,11 +15,12 @@ sys.path.append('../tests/')
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
 # Item type prefixes for the SK of items under a USER# partition. Ordered in ASCII as
-# DATE# < HERO# < LIST# < PROGRESS < USER#, which matters for the range queries below.
+# DATE# < DAY# < HERO# < LIST# < PROGRESS < USER#, which matters for the range queries below.
 SK_USER_PREFIX = 'USER#'
 SK_LIST_PREFIX = 'LIST#'
 SK_HERO_PREFIX = 'HERO#'
 SK_DATE_PREFIX = 'DATE#'
+SK_DAY_PREFIX = 'DAY#'
 SK_QUIZ_MARKER = '#QUIZ#'
 SK_SENTENCE_MARKER = '#SENTENCE#'
 SK_WRITING_MARKER = '#WRITING#'
@@ -174,6 +175,7 @@ def _format_user_data(user_data):
             user.daily_email = bool(item.get('Daily email', True))
             user.email_confirmed = item.get('Email confirmed', True) is not False
             user.quiz_settings = _format_quiz_settings(item.get('Quiz settings'))
+            user.time_zone = item.get('Time zone')
 
         # If Dynamo item is a list subscription, add the list to the user's lists dict
         elif sk.startswith(SK_LIST_PREFIX):
@@ -221,6 +223,9 @@ def _format_user_data(user_data):
                 date_created = item.get('Date created', ''),
                 character_set = item.get('Character set', '')
             ))
+
+        elif sk.startswith(SK_DAY_PREFIX):
+            continue  # practice days are read by streak_service
 
         elif sk.startswith(SK_HERO_PREFIX):
             continue  # earned heroes are read by heroes_service

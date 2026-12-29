@@ -46,10 +46,12 @@ class SetWritingTest(unittest.TestCase):
 
     @mock.patch('set_writing.app.table')
     def test_one_item_per_user_day_list_and_word(self, table_mock):
-        save_writing("user-1", BODY, "2026-11-23")
+        table_mock.put_item.return_value = {}
+        save_writing("user-1", {**BODY, "time_zone": "Europe/London"}, "2026-11-23")
         item = table_mock.put_item.call_args.kwargs["Item"]
         self.assertEqual(item["PK"], "USER#user-1")
         self.assertEqual(item["SK"], "DATE#2026-11-23#WRITING#L1#W1")
         self.assertEqual(item["Characters"], "爱护")
-        # Only put_item: nothing is read, updated or deleted.
-        self.assertEqual([c[0] for c in table_mock.method_calls], ["put_item"])
+        # One practice item, and one update to the learner's own practice day.
+        self.assertEqual([c[0] for c in table_mock.method_calls], ["put_item", "update_item"])
+        self.assertTrue(table_mock.update_item.call_args.kwargs["Key"]["SK"].startswith("DAY#"))

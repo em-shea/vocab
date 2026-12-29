@@ -4,6 +4,7 @@ import boto3
 
 import api_response
 import heroes_service
+import practice_service
 import public_profile_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
@@ -30,7 +31,8 @@ def lambda_handler(event, context):
             except Exception as e:  # the 15-minute rebuild catches up
                 print(f"Warning: leaderboard row not updated - {cognito_id}.")
                 print(e)
-        return api_response.response(200, "Successfully retrieved heroes.", heroes_service.sync(table, cognito_id))
+        return api_response.response(200, "Successfully retrieved heroes.", 
+                                     heroes_service.sync(table, cognito_id, zone=practice_service.query_zone(event)))
     except Exception as e:
         print(f"Error: failed to work out heroes for {cognito_id}")
         print(e)

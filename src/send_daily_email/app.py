@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 import user_service
 import list_word_service
 import review_word_service
+import practice_service
 import progress_service
 import streak_service
 import public_profile_service
@@ -210,7 +211,8 @@ def assemble_v2_content(user, todays_words, announcement, ranks):
         return None
 
     items = progress_service.activity_items(table, user.user_id)
-    streak = streak_service.get_streak(items) if items else None
+    zone = practice_service.pick_zone(user.time_zone)
+    streak = streak_service.get_streak(items, practice_service.local_day(zone), zone) if items else None
     # For the First hero badge, once heroes launch for everyone.
     heroes = (heroes_service.opened_or_zero(table, user.user_id)
               if heroes_service.on_for_everyone(datetime.utcnow().date()) else 0)

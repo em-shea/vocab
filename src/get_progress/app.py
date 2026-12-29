@@ -4,6 +4,7 @@ import boto3
 import api_response
 import user_service
 import vocab_list_service
+import practice_service
 import progress_service
 import streak_service
 import public_profile_service
@@ -23,7 +24,8 @@ def lambda_handler(event, context):
         user = user_service.get_single_user(cognito_id)
         items = progress_service.activity_items(table, cognito_id)
         rows = progress_service.get_progress(table, cognito_id, user.subscriptions or [], items)
-        streak = streak_service.get_streak(items)
+        zone = practice_service.pick_zone(practice_service.query_zone(event), user.time_zone)
+        streak = streak_service.get_streak(items, practice_service.local_day(zone), zone)
         names = {l['list_id']: l.get('list_name', '') for l in vocab_list_service.get_vocab_lists_for_user(cognito_id)}
     except Exception as e:
         print(f"Error: failed to work out progress for {cognito_id}")

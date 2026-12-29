@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import api_response
 import heroes_service
+import practice_service
 import public_profile_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
@@ -35,14 +36,14 @@ def lambda_handler(event, context):
         return api_response.response(400, str(e))
 
     try:
-        save_writing(cognito_id, body, date)
+        zone = save_writing(cognito_id, body, date)
     except Exception as e:
         print(f"Error: Failed to save writing practice - {body}")
         print(e)
         return api_response.response(502, "Failed to save writing practice.")
 
     _update_leaderboard_row(cognito_id)
-    heroes_service.sync_after_practice(table, cognito_id)
+    heroes_service.sync_after_practice(table, cognito_id, zone)
     return api_response.response(200, "Successfully saved writing practice.", {"date": date})
 
 
@@ -62,8 +63,9 @@ def writing_date(value, today):
 
 
 def save_writing(cognito_id, body, date):
-    return table.put_item(
-        Item={
+    return practice_service.save(
+        table,
+        {
             'PK': "USER#" + cognito_id,
             'SK': "DATE#" + date + "#WRITING#" + str(body['list_id']) + "#" + str(body['word_id']),
             'Date created': date,
@@ -72,7 +74,8 @@ def save_writing(cognito_id, body, date):
             'Word id': str(body['word_id']),
             'Characters': str(body['characters'])[:20],
             'Character set': body.get('character_set', ''),
-        }
+        },
+        body.get('time_zone'),
     )
 
 

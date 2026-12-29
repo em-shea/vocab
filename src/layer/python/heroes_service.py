@@ -1,6 +1,6 @@
 """Earning heroes (Emily, 2026-12-26).
 
-- A hero arrives every DAYS_PER_HERO practice days. A practice day is a UTC day
+- A hero arrives every DAYS_PER_HERO practice days. A practice day is the learner's own day
   with at least one quiz, sentence or stroke order practice, like the streak.
   Missed days change nothing.
 - The first hero comes from finishing Getting started (one quiz, one sentence
@@ -29,6 +29,7 @@ from datetime import date, datetime, timezone
 from boto3.dynamodb.conditions import Key
 
 import dynamodb_service
+import practice_service
 import progress_service
 import streak_service
 
@@ -68,7 +69,7 @@ def steps_done_on(items, today):
         kind = next((m for m in STEP_MARKERS if m in item.get('SK', '')), None)
         if not kind or not streak_service.actions_per_day([item]):
             continue
-        day = streak_service.action_day(item)
+        day = streak_service.practice_day(item)
         if day <= today:
             first[kind] = min(day, first.get(kind, day))
     return max(first.values()) if len(first) == len(STEP_MARKERS) else None
@@ -130,18 +131,20 @@ def _put_new(table, item):
         pass  # another request granted it first
 
 
-def sync(table, cognito_id, today=None):
+def sync(table, cognito_id, today=None, zone=None):
     """Record today's progress, grant any hero that is due and return where the
-    user stands. Safe to repeat: the same day or hero is never counted twice."""
-    today = (today or datetime.now(timezone.utc).date())
+    user stands. Safe to repeat: the same day or hero is never counted twice.
+    Days are the learner's own; `zone` is where they are now, if the app said."""
     pk = 'USER#' + cognito_id
     user = table.get_item(Key={'PK': pk, 'SK': pk}).get('Item')
+    today = today or practice_service.local_day(practice_service.pick_zone(zone, (user or {}).get('Time zone')))
     start = start_day(user, today)
     if not user or not start:
         return {'enabled': False}
-    today = today.isoformat()
 
     items = progress_service.activity_items(table, cognito_id)
+    counts = streak_service.actions_per_day(items)
+    today = streak_service.current_day(counts, today).isoformat()
     saved = {i['SK']: i for i in dynamodb_service.query_all_pages(
         table, ConsistentRead=True,
         KeyConditionExpression=Key('PK').eq(pk) & Key('SK').begins_with(PREFIX))}
@@ -150,7 +153,7 @@ def sync(table, cognito_id, today=None):
     # different launch day) doesn't change what has already been counted.
     start = progress.get('Started on') or start
     saved_days = set(progress.get('Practice days') or ())
-    days = saved_days | {d for d in streak_service.actions_per_day(items) if d <= today}
+    days = saved_days | {d for d in counts if d <= today}
 
     credit = progress.get('Past credit')
     result = work_out(days, start, steps_done_on(items, today),
@@ -206,10 +209,10 @@ def sync(table, cognito_id, today=None):
     }
 
 
-def sync_after_practice(table, cognito_id):
+def sync_after_practice(table, cognito_id, zone=None):
     """Count the practice just saved. Never fails the save."""
     try:
-        sync(table, cognito_id)
+        sync(table, cognito_id, zone=zone)
     except Exception as e:
         print(f"Warning: heroes not updated - {cognito_id}.")
         print(e)
