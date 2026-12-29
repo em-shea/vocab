@@ -1,13 +1,12 @@
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import pytest
 
 from set_todays_words.app import (
-    lambda_handler, set_daily_words, get_lists_needing_a_daily_word,
+    lambda_handler, set_daily_words, store_words, get_lists_needing_a_daily_word,
 )
-
-TODAYS_WORDS = {"123": {"word_id": "WORD#1", "word": {"Simplified": "你"}}}
 
 USER_LIST_ID = "user-list-1"
 
@@ -39,17 +38,33 @@ def _subscription_item(list_id, uid="abc", status="subscribed"):
     }
 
 
-class SetTodaysWordsTest(unittest.TestCase):
+def _sent(table, day):
+    return {i['PK']: i['Word']['Simplified'] for i in table.scan()['Items'] if i['SK'] == f'DATESENT#{day}'}
 
-    @mock.patch('set_todays_words.app.send_event')
-    @mock.patch('set_todays_words.app.store_words')
-    @mock.patch('set_todays_words.app.set_daily_words', return_value=TODAYS_WORDS)
-    def test_handler_stores_words_and_emits_event(self, set_words_mock, store_mock, event_mock):
-        lambda_handler({}, "")
 
-        self.assertEqual(set_words_mock.call_count, 1)
-        store_mock.assert_called_once_with(TODAYS_WORDS)
-        event_mock.assert_called_once_with(TODAYS_WORDS)
+@mock.patch('list_word_service.get_words_in_list')
+def test_today_and_tomorrow_are_filled_in_and_never_changed(get_words_mock, seeded_vocab_lists, dynamodb_table):
+    """Tomorrow starts at 10:00 UTC today in the first time zone, so it is set early."""
+    today = datetime.now(timezone.utc).date()
+    days = [(today + timedelta(days=n)).isoformat() for n in (0, 1)]
+    get_words_mock.return_value = [{"list_id": "LIST#x", "word_id": "WORD#1", "word": {"Simplified": "你"}}]
+    lambda_handler({}, "")
+    assert all(len(_sent(dynamodb_table, d)) == len(seeded_vocab_lists) for d in days)
+
+    # The next hour: other words come up, but nothing set is replaced.
+    get_words_mock.return_value = [{"list_id": "LIST#x", "word_id": "WORD#2", "word": {"Simplified": "好"}}]
+    get_words_mock.reset_mock()
+    lambda_handler({}, "")
+    assert get_words_mock.call_count == 0
+    store_words({'x': {"word_id": "WORD#2", "word": {"Simplified": "好"}}}, today)
+    store_words({'x': {"word_id": "WORD#1", "word": {"Simplified": "你"}}}, today)
+    assert _sent(dynamodb_table, days[0])['LIST#x'] == '好'
+
+
+def test_an_empty_list_does_not_stop_the_others(dynamodb_table):
+    today = datetime.now(timezone.utc).date()
+    store_words({'empty': None, 'x': {"word_id": "WORD#1", "word": {"Simplified": "你"}}}, today)
+    assert _sent(dynamodb_table, today.isoformat()) == {'LIST#x': '你'}
 
 
 @mock.patch('list_word_service.get_words_in_list')
@@ -59,7 +74,7 @@ def test_set_daily_words_picks_one_word_per_list(get_words_mock, seeded_vocab_li
         {"list_id": "LIST#x", "word_id": "WORD#2", "word": {"Simplified": "好"}},
     ]
 
-    todays_words = set_daily_words()
+    todays_words = set_daily_words(get_lists_needing_a_daily_word())
 
     # One entry per curated list.
     assert len(todays_words) == len(seeded_vocab_lists)
@@ -70,7 +85,7 @@ def test_set_daily_words_picks_one_word_per_list(get_words_mock, seeded_vocab_li
 @mock.patch('list_word_service.get_words_in_list', return_value=[])
 def test_set_daily_words_handles_empty_list(get_words_mock, seeded_vocab_lists):
     # An empty word list must not raise; the list maps to None.
-    todays_words = set_daily_words()
+    todays_words = set_daily_words(get_lists_needing_a_daily_word())
 
     assert len(todays_words) == len(seeded_vocab_lists)
     assert all(word is None for word in todays_words.values())

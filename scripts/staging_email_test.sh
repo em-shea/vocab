@@ -4,7 +4,7 @@
 # 1. Sends every sample daily email, with the new-features announcement, to the
 #    addresses given ("[Test] <sample>" subjects; nothing in DynamoDB is touched).
 # 2. Uploads the announcement to the STAGING announcements bucket, dated for
-#    the next 20:00 UTC send, so the real staging daily email carries it.
+#    tomorrow, so the real staging daily email carries it.
 #    Staging only; prod is never touched. Writes one S3 object.
 set -euo pipefail
 [ $# -ge 1 ] || { sed -n 2,9p "$0"; exit 1; }
@@ -14,11 +14,8 @@ FILE=docs/announcements/new-features.json
 "$PY" scripts/send_test_emails.py "$@" --announcement "$FILE" --send
 
 BUCKET=hhtt-email-announcements-staging  # template.yaml: hhtt-email-announcements-${Stage}
-# The daily email goes at 20:00 UTC: after that, use tomorrow's date.
-if [ "$(date -u +%H)" -ge 20 ]; then
-  DAY=$(date -u -v+1d +%F 2>/dev/null || date -u -d tomorrow +%F)
-else
-  DAY=$(date -u +%F)
-fi
+# Announcements go by the word's date, and emails at 9 am where each person is, so
+# tomorrow's date reaches everyone.
+DAY=$(date -u -v+1d +%F 2>/dev/null || date -u -d tomorrow +%F)
 echo "Uploading $FILE to s3://$BUCKET/$DAY.json (staging)"
 aws s3 cp "$FILE" "s3://$BUCKET/$DAY.json" --content-type application/json

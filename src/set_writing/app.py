@@ -55,7 +55,8 @@ def writing_date(value, today):
         date = datetime.strptime(str(value), '%Y-%m-%d').date()
     except ValueError:
         raise ValueError("Date must be YYYY-MM-DD.")
-    if date > today:
+    # A day ahead is fine: it is already tomorrow east of UTC.
+    if date > today + timedelta(days=1):
         raise ValueError("Date cannot be in the future.")
     if date < today - timedelta(days=MAX_DAYS_BACK):
         raise ValueError(f"Writing can only be recorded for the last {MAX_DAYS_BACK} days.")

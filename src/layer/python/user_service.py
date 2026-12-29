@@ -155,7 +155,6 @@ def _format_user_data(user_data):
 
         # If Dynamo item is user metadata, create User class
         if sk.startswith(SK_USER_PREFIX):
-            print('user', item.get('Email address'))
             # .get() throughout: attributes added later (Language preference, Feature
             # flags) do not exist on records written before they were introduced
             user.email_address = item.get('Email address', '')
@@ -181,7 +180,6 @@ def _format_user_data(user_data):
         elif sk.startswith(SK_LIST_PREFIX):
             # Filter out lists that are not subscribed
             if item.get('Status') == 'subscribed':
-                print('list', item.get('List name'))
                 # Shortening list id from unique id (ex, LIST#1ebcad40-bb9e-6ece-a366-acde48001122#SIMPLIFIED)
                 # Split rather than slice by length so the character set suffix does
                 # not have to be counted by hand
@@ -236,5 +234,4 @@ def _format_user_data(user_data):
     # Sort lists by list id to appear in order (Level 1, Level 2, etc.)
     user.subscriptions = sorted(user.subscriptions, key=lambda k: k.list_id, reverse=False)
 
-    print('formatted user ', user)
     return user

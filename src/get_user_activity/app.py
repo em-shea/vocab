@@ -1,5 +1,6 @@
 import json
 import datetime
+import practice_service
 import user_service
 import review_word_service
 from dataclasses import asdict
@@ -17,15 +18,16 @@ def lambda_handler(event, context):
     # print('user activity: ', user_data)
 
     # Create array of dates since date_range
+    today = practice_service.local_day(practice_service.pick_zone(practice_service.query_zone(event), user_data.time_zone))
     dates = []
     for i in range(date_range):
-        dates.append(datetime.today() - timedelta(days=i))
+        dates.append(today - timedelta(days=i))
     # print('dates: ', dates)
 
     # Query for recent words for each list the user is subscribed to
     user_recent_words = []
     for list in user_data.subscriptions:
-       recent_words_for_list = review_word_service.get_review_words(list.list_id, date_range)
+       recent_words_for_list = review_word_service.get_review_words(list.list_id, date_range, today=today)
     #    print('recent words for list: ', recent_words_for_list)
        for word in recent_words_for_list[list.list_id]:
            user_recent_words.append(word)

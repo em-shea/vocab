@@ -3,10 +3,10 @@ import json
 import boto3
 import urllib.parse
 from random import randint
-from datetime import datetime
-from boto3.dynamodb.conditions import Key
+from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
+import delivery_service
 import user_service
 import list_word_service
 import review_word_service
@@ -24,118 +24,73 @@ ses_client = boto3.client('ses', region_name=os.environ['AWS_REGION'])
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 idempotency_table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['IDEMPOTENCY_TABLE'])
 
+CONSUMER = 'SendEmail'
+
+
 def lambda_handler(event, context):
+    """Runs every 15 minutes: emails everyone who has just reached 9 am, or whom an
+    earlier run this morning missed (delivery_service)."""
+    now = datetime.now(timezone.utc)
+    due = []
+    for user in user_service.get_all_users():
+        day = delivery_service.due_day(user, now) if gets_email(user) else None
+        if day and not delivery_service.was_sent(idempotency_table, user, day, CONSUMER):
+            due.append((user, day))
+    if not due:
+        print('Nobody is due an email now.')
+        return
 
-    # check idempotency
-    # put idempotency item
-    # get words
-
-    # Select a random word for each level
-    # todays_words = get_daily_words()
-
-    # If unable to store word in Dynamo, continue sending emails
-    # try:
-    #     # Write to Dynamo
-    #     store_words(todays_words)
-    # except Exception as e:
-    #     print(e)
-
-    print('event: ', event)
-    idempotency_key = event['detail']['idempotency-key']
-    time = event['time']
-    consumer = "SendEmail"
-
-    try:
-        idempotency_response = check_idempotency_key(idempotency_key, consumer)
-    except Exception as e:
-        print(f"Error: Failed to check idempotency key - {idempotency_key, consumer}.")
-        print(e)
-        return e
-    print("length:", len(idempotency_response))
-    if len(idempotency_response) == 0:
+    # EMAIL_DESIGN 'v2' is the redesign (email_v2.py), on both stages since cutover.
+    v2 = os.environ.get('EMAIL_DESIGN') == 'v2'
+    contents = {}
+    email_counter = 0
+    for user, day in due:
+        # Everything for one user is inside the try: a failure for one must not stop
+        # the loop for everyone else.
         try:
-            update_idempotency_table(idempotency_key, consumer, time)
-        except Exception as e:
-            print(f"Error: Failed to update idempotency key - {idempotency_key, consumer}.")
-            print(e)
-        
-        try:
-            todays_words = get_daily_words()
-        except Exception as e:
-            print(f"Error: Failed to retrieve todays words - {idempotency_key, consumer}.")
-            print(e)
-            return
-        
-        print('Send emails here')
-        # EMAIL_DESIGN 'v2' is the redesign (email_v2.py), on both stages since cutover.
-        v2 = os.environ.get('EMAIL_DESIGN') == 'v2'
-        if v2:
-            announcement_data = get_announcement_data()
-            ranks = get_weekly_ranks()
-        else:
-            todays_announcement = get_announcement()
-
-        user_list = user_service.get_all_users()
-
-        email_counter = 0
-        for user in user_list:
-            active_subscription_count = 0
-            for subscription in user.subscriptions:
-                if subscription.status == 'subscribed':
-                    active_subscription_count += 1
-            if active_subscription_count>0 and not gets_daily_email(user):
-                print(f"Daily email off (push instead), skipping - {user.user_id}.")
+            if day not in contents:
+                contents[day] = day_content(day, v2)
+            todays_words, announcement, ranks = contents[day]
+            if v2:
+                email_content = assemble_v2_content(user, todays_words, announcement, ranks, day)
+            else:
+                email_content = assemble_html_content(user, todays_words, announcement)
+            if email_content is None:
+                print(f"No words for any of this user's lists today, skipping - {user.user_id}.")
                 continue
-            if active_subscription_count>0 and not getattr(user, 'email_confirmed', True):
-                print(f"Email not confirmed yet, skipping - {user.user_id}.")
+            if not delivery_service.claim(idempotency_table, user, day, CONSUMER):
                 continue
-            if active_subscription_count>0:
-                # Assembling content is inside the try alongside the send: a failure
-                # for one user must not stop the loop for everyone else
-                try:
-                    if v2:
-                        email_content = assemble_v2_content(user, todays_words, announcement_data, ranks)
-                    else:
-                        email_content = assemble_html_content(user, todays_words, todays_announcement)
-                    if email_content is None:
-                        print(f"No words for any of this user's lists today, skipping - {user.user_id}.")
-                        continue
-                    # print('send emails')
-                    campaign = ((announcement_data or {}).get('campaign') or 'daily') if v2 else None
-                    response = send_email(user, email_content, campaign, v2=v2)
-                    email_counter += 1
-                except Exception as e:
-                    print(f"Error: Failed to send email - {user.user_id}.")
-                    print(e)
-        
-        print(f"{email_counter} emails sent.")
-    else:
-        print(f'Email already sent for event with idempotency key: {idempotency_key}')
+            campaign = ((announcement or {}).get('campaign') or 'daily') if v2 else None
+            try:
+                send_email(user, email_content, campaign, v2=v2, day=day)
+            except ClientError:
+                # SES refused it, so nothing went out: let the next run try again.
+                # Any other error may have come after it was sent, so the claim stays.
+                delivery_service.release(idempotency_table, user, day, CONSUMER)
+                raise
+            email_counter += 1
+        except Exception as e:
+            print(f"Error: Failed to send email - {user.user_id}.")
+            print(e)
 
-def check_idempotency_key(idempotency_key, consumer):
+    print(f"{email_counter} emails sent.")
 
-    response = idempotency_table.query(
-        KeyConditionExpression=Key('IdempotencyKey').eq(idempotency_key) & Key('Consumer').eq(consumer)
-    )
-    print('check key response ', response)
-    return response['Items']
 
-def update_idempotency_table(idempotency_key, consumer, time):
+def gets_email(user):
+    """Subscribed to something, not switched to push, and the address confirmed."""
+    return (any(s.status == 'subscribed' for s in user.subscriptions)
+            and gets_daily_email(user) and getattr(user, 'email_confirmed', True))
 
-    response = idempotency_table.put_item(
-        Item = {
-                'IdempotencyKey': idempotency_key,
-                'Consumer': consumer,
-                'Date': time
-            }
-        )
-    print('update key response ', response)
-    return response
 
-def get_announcement():
+def day_content(day, v2):
+    """What everyone's email for a date shares: words, announcement and ranks."""
+    if v2:
+        return get_daily_words(day), get_announcement_data(day), get_weekly_ranks(day)
+    return get_daily_words(day), get_announcement(day), None
 
-    todays_date = str(datetime.today().strftime('%Y-%m-%d'))
-    file_name = todays_date + ".json"
+def get_announcement(day=None):
+
+    file_name = (day or datetime.today()).strftime('%Y-%m-%d') + ".json"
 
     s3 = boto3.client('s3')
 
@@ -161,10 +116,10 @@ def get_announcement():
     announcement_html = announcement_html.replace("{announcement_message}", announcement_file_message)
     return announcement_html
 
-def get_announcement_data():
+def get_announcement_data(day=None):
     """The day's announcement JSON for the v2 email: 'message' and optionally
     'title', 'button_text', 'button_url' (a /path on the site) and 'campaign'."""
-    file_name = datetime.today().strftime('%Y-%m-%d') + ".json"
+    file_name = (day or datetime.today()).strftime('%Y-%m-%d') + ".json"
     try:
         s3_file = boto3.client('s3').get_object(Bucket=os.environ['ANNOUNCEMENTS_BUCKET'], Key=file_name)
         data = json.loads(s3_file['Body'].read().decode('utf-8'))
@@ -173,13 +128,14 @@ def get_announcement_data():
         print('No announcement for today: ', e)
         return None
 
-def get_weekly_ranks():
+def get_weekly_ranks(day=None):
     """{'week': 'this' | 'last', 'ranks': handle -> rank}: this week so far,
     or last week's final ranks on a Monday. Only people who practised that
     week have a rank, and there is no 3-person minimum in the email. Read-only,
-    once per send."""
+    once per run and date. East of the UK, Monday's email goes out before last
+    week has ended everywhere, so its ranks can still move a little."""
     try:
-        return public_profile_service.email_ranks(table)
+        return public_profile_service.email_ranks(table, day)
     except Exception as e:
         print('Leaderboard unavailable for the email: ', e)
         return {'week': 'this', 'ranks': {}}
@@ -197,7 +153,8 @@ def pick_word(subscription, todays_words):
     examples = example_sentences.examples_for(word, subscription.character_set == 'traditional')
     return word, (examples[0] if examples else None)
 
-def assemble_v2_content(user, todays_words, announcement, ranks):
+def assemble_v2_content(user, todays_words, announcement, ranks, day=None):
+    day = day or datetime.now(timezone.utc).date()
     site = os.environ['URL']
     lang = email_v2.lang_of(user)  # immersion (中文) mode gets the email in Chinese
     cards = []
@@ -215,7 +172,7 @@ def assemble_v2_content(user, todays_words, announcement, ranks):
     streak = streak_service.get_streak(items, practice_service.local_day(zone), zone) if items else None
     # For the First hero badge, once heroes launch for everyone.
     heroes = (heroes_service.opened_or_zero(table, user.user_id)
-              if heroes_service.on_for_everyone(datetime.utcnow().date()) else 0)
+              if heroes_service.on_for_everyone(day) else 0)
     badges = public_profile_service.badges({'Founding tester': user.founding_tester, 'Public handle': user.public_handle}, items,
                                            streak['best'] if streak else 0,
                                            heroes)
@@ -226,13 +183,13 @@ def assemble_v2_content(user, todays_words, announcement, ranks):
     first = user.subscriptions[0]
     unsubscribe = (f"{site}/unsub?list={first.list_id}&char={first.character_set}"
                    f"&email={urllib.parse.quote_plus(user.email_address)}")
-    return email_v2.build(site, datetime.utcnow().date(), user, cards, unsubscribe,
+    return email_v2.build(site, day, user, cards, unsubscribe,
                           announcement=announcement, streak=streak, rank=rank, badges=badges, lang=lang,
                           on_board=on_board, rank_week=week)
 
-def get_daily_words():
+def get_daily_words(day):
     print('getting daily words...')
-    todays_words = review_word_service.get_review_words(list_id=None, date_range=0)
+    todays_words = review_word_service.get_review_words(list_id=None, date_range=0, today=day)
     print("words: ", dict(todays_words))
     return dict(todays_words)
 
@@ -322,12 +279,13 @@ def gets_daily_email(user):
     return getattr(user, 'daily_email', True) is not False
 
 
-def send_email(user, email_content, campaign=None, v2=False):
+def send_email(user, email_content, campaign=None, v2=False, day=None):
+    day = day or datetime.now(timezone.utc).date()
 
     if v2:
-        subject = email_v2.subject(datetime.today().date(), email_v2.lang_of(user))
+        subject = email_v2.subject(day, email_v2.lang_of(user))
     else:
-        subject = "Daily vocab word - " + datetime.today().strftime('%b. %d, %Y')
+        subject = "Daily vocab word - " + day.strftime('%b. %d, %Y')
     return send_html_email(
         ses_client,
         "Haohaotiantian <vocab@haohaotiantian.com>",

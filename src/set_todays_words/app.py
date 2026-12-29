@@ -1,41 +1,35 @@
 import os
-import json
 import boto3
 from random import randint
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
-import ksuid_service
 import list_word_service
 import user_service
 import vocab_list_service
 
-eventbridge = boto3.client('events')
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
+# Runs every hour and fills in what is missing: a word for every list for today and
+# tomorrow (UTC). A date starts at 10:00 UTC the day before in the first time zone,
+# so its words have to be there well ahead (Emily, 2026-12-29: people get the word
+# at 9 am their time). A word already set is never changed. Emails and push are sent
+# by their own schedules (delivery_service).
 def lambda_handler(event, context):
+    today = datetime.now(timezone.utc).date()
+    lists = get_lists_needing_a_daily_word()
+    for day in (today, today + timedelta(days=1)):
+        missing = [l for l in lists if not has_word(l['list_id'], day)]
+        if missing:
+            store_words(set_daily_words(missing), day)
 
-    # Select a random word for each level
-    # TODO: Check if words were sent in the last 2 weeks - challenge with Level 1 with only 148 words
-    todays_words = set_daily_words()
+def has_word(list_id, day):
+    return 'Item' in table.get_item(Key={'PK': 'LIST#' + list_id, 'SK': 'DATESENT#' + day.isoformat()})
 
-    try:
-        # Write to Dynamo
-        store_words(todays_words)
-    except Exception as e:
-        print(e)
-
-    try:
-        # Send EventBridge event
-        send_event(todays_words)
-    except Exception as e:
-        print(e)
-
-def set_daily_words():
-    print('selecting todays words...')
-
+def set_daily_words(lists):
+    """A random word for each list."""
     todays_words = {}
 
-    for list in get_lists_needing_a_daily_word():
+    for list in lists:
         try:
             all_words = list_word_service.get_words_in_list(list['list_id'])
             random_number = randint(0,len(all_words)-1)
@@ -77,46 +71,30 @@ def get_lists_needing_a_daily_word():
     print(f"{len(lists_needing_a_word)} of {len(all_lists)} lists need a word today.")
     return lists_needing_a_word
 
-def store_words(todays_words):
+def store_words(todays_words, day):
 
     for list_id, word_item in todays_words.items():
-        date = str(datetime.today().strftime('%Y-%m-%d'))
-
+        if not word_item:
+            continue  # an empty list
+        date = day.isoformat()
         word_body = word_item['word']
         # TODO: move removing 'WORD#' on word_id into the list_word_service
         word_body['Word id'] = word_item['word_id'].split('#')[1]
 
         try:
-            response = table.put_item(
+            table.put_item(
                 Item={
                     'PK': 'LIST#' + list_id,
                     'SK': 'DATESENT#' + date,
                     'Word': word_body,
                     'GSI1PK': 'DATESENT#' + date,
                     'GSI1SK': 'LIST#' + list_id
-                }
+                },
+                ConditionExpression='attribute_not_exists(PK)'
             )
-            print('stored word: ', word_body)
+            print('stored word: ', date, word_body)
+        except table.meta.client.exceptions.ConditionalCheckFailedException:
+            print('word already set: ', date, list_id)
         except Exception as e:
             print('Error: Failed to store todays word: ', word_body)
-            print('DynamoDB response: ', response)
             print(e)
-
-def send_event(todays_words):
-
-    response = eventbridge.put_events(
-        Entries=[
-            {
-                'Source': 'vocab-app',
-                'DetailType': 'todays-words-set',
-                'Detail': json.dumps({
-                    'idempotency-key': str(ksuid_service.generate_ksuid())
-                    # 'todays-words': todays_words
-                    }),
-                'EventBusName': os.environ['EVENT_BUS_NAME']
-            }
-        ]
-    )
-
-    print('Put events response: ', response)
-    return response
