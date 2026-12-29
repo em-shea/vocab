@@ -1,6 +1,10 @@
 import os
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
+
+import pytest
+from botocore.exceptions import ClientError
 
 from models import User, Subscription
 from send_daily_email.app import (
@@ -45,124 +49,91 @@ def _user(email, subscriptions):
     )
 
 
-class SendDailyEmailTest(unittest.TestCase):
+NINE_IN_NEW_YORK = datetime(2026, 12, 30, 14, 0, tzinfo=timezone.utc)
+SENT = 'send_daily_email.app.send_email'
 
-    def scheduled_event(self):
-        return {
-            "time": "2021-01-01T20:00:00Z",
-            "detail": {"idempotency-key": "2021-01-01-daily-email"},
-        }
 
-    @mock.patch('send_daily_email.app.send_email')
-    @mock.patch('send_daily_email.app.assemble_html_content', return_value="<html></html>")
-    @mock.patch('send_daily_email.app.get_announcement', return_value=None)
-    @mock.patch('user_service.get_all_users')
-    @mock.patch('send_daily_email.app.get_daily_words', return_value={})
-    @mock.patch('send_daily_email.app.update_idempotency_table')
-    @mock.patch('send_daily_email.app.check_idempotency_key', return_value=[])
-    def test_sends_one_email_per_subscribed_user(
-        self, check_idem_mock, update_idem_mock, get_daily_words_mock,
-        get_all_users_mock, get_announcement_mock, assemble_mock, send_email_mock,
-    ):
-        # One subscribed user, one user with no active subscription.
-        get_all_users_mock.return_value = [
-            _user("subscribed@test.com", [_subscription("subscribed")]),
-            _user("lapsed@test.com", [_subscription("unsubscribed")]),
-        ]
+@pytest.fixture
+def send(idempotency_table, monkeypatch):
+    """run(users, now): one run of the function at that moment; returns who was emailed."""
+    monkeypatch.delenv('EMAIL_DESIGN', raising=False)
 
-        lambda_handler(self.scheduled_event(), "")
+    def run(users, now=NINE_IN_NEW_YORK, words=None, error=None):
+        words = {LIST_ID: [_todays_word()]} if words is None else words
+        clock = mock.Mock(wraps=datetime)
+        clock.now.return_value = now
+        with mock.patch('send_daily_email.app.datetime', clock), \
+             mock.patch('user_service.get_all_users', return_value=users), \
+             mock.patch('send_daily_email.app.get_daily_words', return_value=words) as get_words, \
+             mock.patch('send_daily_email.app.get_announcement', return_value=None), \
+             mock.patch(SENT, side_effect=error) as send_email:
+            lambda_handler({}, "")
+        run.days = [c.args[0].isoformat() for c in get_words.call_args_list]
+        return [c.args[0].email_address for c in send_email.call_args_list]
+    return run
 
-        # New idempotency key -> claim it, fetch words, and email only the subscribed user.
-        self.assertEqual(check_idem_mock.call_count, 1)
-        self.assertEqual(update_idem_mock.call_count, 1)
-        self.assertEqual(get_all_users_mock.call_count, 1)
-        self.assertEqual(send_email_mock.call_count, 1)
-        emailed_user = send_email_mock.call_args.args[0]
-        self.assertEqual(emailed_user.email_address, "subscribed@test.com")
 
-    @mock.patch('send_daily_email.app.send_email')
-    @mock.patch('send_daily_email.app.assemble_html_content', return_value="<html></html>")
-    @mock.patch('send_daily_email.app.get_announcement', return_value=None)
-    @mock.patch('user_service.get_all_users')
-    @mock.patch('send_daily_email.app.get_daily_words', return_value={})
-    @mock.patch('send_daily_email.app.update_idempotency_table')
-    @mock.patch('send_daily_email.app.check_idempotency_key', return_value=[])
-    def test_skips_users_who_swapped_the_email_for_push(
-        self, check_idem_mock, update_idem_mock, get_daily_words_mock,
-        get_all_users_mock, get_announcement_mock, assemble_mock, send_email_mock,
-    ):
-        pushed = _user("push@test.com", [_subscription("subscribed")])
-        pushed.daily_email = False
-        get_all_users_mock.return_value = [_user("subscribed@test.com", [_subscription("subscribed")]), pushed]
+def _in(zone, email=None):
+    user = _user(email or f'{zone}@test.com', [_subscription("subscribed")])
+    user.time_zone = zone
+    return user
 
-        lambda_handler(self.scheduled_event(), "")
 
-        self.assertEqual(send_email_mock.call_count, 1)
-        self.assertEqual(send_email_mock.call_args.args[0].email_address, "subscribed@test.com")
+def test_people_get_the_word_at_nine_where_they_are(send):
+    users = [_in('Europe/London', 'uk'), _in('Asia/Tokyo', 'jp'), _in('Asia/Kathmandu', 'np'), _in(None, 'unknown')]
+    at = lambda h, m=0: datetime(2026, 12, 30, h, m, tzinfo=timezone.utc)
+    assert send(users, at(0)) == ['jp']            # 9:00 in Tokyo
+    assert send(users, at(3)) == []                # 8:45 in Kathmandu
+    assert send(users, at(3, 15)) == ['np']        # 9:00 in Kathmandu
+    assert send(users, at(8, 45)) == []
+    assert send(users, at(9)) == ['uk']
+    assert send(users, at(14)) == ['unknown']      # 9:00 in New York
 
-    @mock.patch('send_daily_email.app.send_email')
-    @mock.patch('send_daily_email.app.assemble_html_content', return_value="<html></html>")
-    @mock.patch('send_daily_email.app.get_announcement', return_value=None)
-    @mock.patch('user_service.get_all_users')
-    @mock.patch('send_daily_email.app.get_daily_words', return_value={})
-    @mock.patch('send_daily_email.app.update_idempotency_table')
-    @mock.patch('send_daily_email.app.check_idempotency_key', return_value=[])
-    def test_skips_users_whose_email_is_not_confirmed(
-        self, check_idem_mock, update_idem_mock, get_daily_words_mock,
-        get_all_users_mock, get_announcement_mock, assemble_mock, send_email_mock,
-    ):
-        # Sign-up is public: an address goes on the daily email only once its
-        # owner has signed in with a code. Older records (no attribute) still get it.
-        unconfirmed = _user("bot-signup@test.com", [_subscription("subscribed")])
-        unconfirmed.email_confirmed = False
-        get_all_users_mock.return_value = [_user("older@test.com", [_subscription("subscribed")]), unconfirmed]
 
-        lambda_handler(self.scheduled_event(), "")
+def test_the_word_is_the_one_for_their_own_date(send):
+    # 20:00 UTC on the 30th is 9 am on the 31st in Auckland.
+    assert send([_in('Pacific/Auckland')], datetime(2026, 12, 30, 20, 0, tzinfo=timezone.utc)) == ['Pacific/Auckland@test.com']
+    assert send.days == ['2026-12-31']
 
-        self.assertEqual(send_email_mock.call_count, 1)
-        self.assertEqual(send_email_mock.call_args.args[0].email_address, "older@test.com")
 
-    @mock.patch('send_daily_email.app.send_email')
-    @mock.patch('user_service.get_all_users')
-    @mock.patch('send_daily_email.app.update_idempotency_table')
-    @mock.patch('send_daily_email.app.check_idempotency_key',
-                return_value=[{"IdempotencyKey": "2021-01-01-daily-email"}])
-    def test_skips_when_idempotency_key_already_exists(
-        self, check_idem_mock, update_idem_mock, get_all_users_mock, send_email_mock,
-    ):
-        lambda_handler(self.scheduled_event(), "")
+def test_nobody_gets_the_same_day_twice(send):
+    user = _in(None)
+    assert len(send([user])) == 1
+    assert send([user], datetime(2026, 12, 30, 14, 15, tzinfo=timezone.utc)) == []
+    user.time_zone = 'America/Los_Angeles'  # flew west: 9 am comes round again
+    assert send([user], datetime(2026, 12, 30, 17, 0, tzinfo=timezone.utc)) == []
+    assert len(send([user], datetime(2026, 12, 31, 17, 0, tzinfo=timezone.utc))) == 1
 
-        # Key already processed -> no duplicate send, no user fetch, no re-claim.
-        self.assertEqual(check_idem_mock.call_count, 1)
-        self.assertEqual(update_idem_mock.call_count, 0)
-        self.assertEqual(get_all_users_mock.call_count, 0)
-        self.assertEqual(send_email_mock.call_count, 0)
 
-    @mock.patch('send_daily_email.app.send_email')
-    @mock.patch('send_daily_email.app.get_announcement', return_value=None)
-    @mock.patch('user_service.get_all_users')
-    @mock.patch('send_daily_email.app.get_daily_words')
-    @mock.patch('send_daily_email.app.update_idempotency_table')
-    @mock.patch('send_daily_email.app.check_idempotency_key', return_value=[])
-    def test_one_user_with_a_wordless_list_does_not_stop_the_send(
-        self, check_idem_mock, update_idem_mock, get_daily_words_mock,
-        get_all_users_mock, get_announcement_mock, send_email_mock,
-    ):
-        # Only the HSK 6 list got a word today. The first user subscribes to a list
-        # that has none - previously a KeyError raised outside the per-user try/except,
-        # killing the send for everyone after them.
-        get_daily_words_mock.return_value = {LIST_ID: [_todays_word()]}
-        get_all_users_mock.return_value = [
-            _user("wordless@test.com",
-                  [_subscription("subscribed", list_id="no-word-today", list_name="My list")]),
-            _user("fine@test.com", [_subscription("subscribed")]),
-        ]
+def test_a_missed_run_is_caught_up_until_noon(send):
+    assert len(send([_in(None, 'a')], datetime(2026, 12, 30, 16, 45, tzinfo=timezone.utc))) == 1  # 11:45
+    assert send([_in(None, 'b')], datetime(2026, 12, 30, 17, 0, tzinfo=timezone.utc)) == []       # noon
 
-        lambda_handler(self.scheduled_event(), "")
 
-        # The user behind the wordless list still gets their email.
-        self.assertEqual(send_email_mock.call_count, 1)
-        self.assertEqual(send_email_mock.call_args.args[0].email_address, "fine@test.com")
+def test_a_refused_email_is_tried_again_but_an_unclear_failure_is_not(send):
+    refused = ClientError({'Error': {'Code': 'Throttling', 'Message': 'slow down'}}, 'SendRawEmail')
+    later = datetime(2026, 12, 30, 14, 15, tzinfo=timezone.utc)
+    assert len(send([_in(None, 'a')], error=refused)) == 1
+    assert send([_in(None, 'a')], later) == ['a']
+    assert len(send([_in(None, 'b')], error=TimeoutError())) == 1  # may have gone out
+    assert send([_in(None, 'b')], later) == []
+
+
+def test_who_is_left_out(send):
+    lapsed = _user("lapsed", [_subscription("unsubscribed")])
+    pushed = _user("push", [_subscription("subscribed")])
+    pushed.daily_email = False
+    # Sign-up is public: an address goes on the daily email only once its owner has
+    # signed in with a code. Older records (no attribute) still get it.
+    unconfirmed = _user("bot-signup", [_subscription("subscribed")])
+    unconfirmed.email_confirmed = False
+    assert send([lapsed, pushed, unconfirmed, _user("older", [_subscription("subscribed")])]) == ["older"]
+
+
+def test_one_user_with_a_wordless_list_does_not_stop_the_send(send):
+    # Previously a KeyError outside the per-user try/except ended everyone's send.
+    wordless = _user("wordless", [_subscription("subscribed", list_id="no-word-today", list_name="My list")])
+    assert send([wordless, _user("fine", [_subscription("subscribed")])]) == ["fine"]
 
 
 class AssembleEmailContentTest(unittest.TestCase):

@@ -6,6 +6,7 @@ from datetime import timedelta
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+import practice_service
 import vocab_list_service
 import review_word_service
 
@@ -22,7 +23,8 @@ def lambda_handler(event,context):
   public_lists = vocab_list_service.get_public_vocab_lists()
 
   review_words = review_word_service.get_review_words(
-    list_id=list_id_param, date_range=date_range_param, vocab_lists=public_lists
+    list_id=list_id_param, date_range=date_range_param, vocab_lists=public_lists,
+    today=practice_service.local_day(practice_service.query_zone(event))
   )
 
   return {

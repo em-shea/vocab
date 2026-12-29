@@ -1,6 +1,6 @@
 """Practice counts on the learner's own calendar day (practice_service, Emily, 2026-12-29)."""
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from boto3.dynamodb.conditions import Key
@@ -203,3 +203,34 @@ def test_saving_through_each_endpoint_stamps_the_day(table):
     assert len(saved) == 3 and all(i['Time zone'] == SYDNEY for i in saved)
     days = [i for i in items if i['SK'].startswith('DAY#')]
     assert sum(len(d['Done']) for d in days) == 3
+
+
+def test_tomorrows_word_stays_hidden_until_it_is_tomorrow_there(table):
+    """The next day's words are stored early; every reader stops at the learner's date."""
+    from get_review_words.app import lambda_handler as review
+    from progress_service import sent_word_ids
+    from review_word_service import get_review_words
+    today = datetime.now(timezone.utc).date()
+    for n in (-1, 0, 1):
+        day = (today + timedelta(days=n)).isoformat()
+        table.put_item(Item={'PK': 'LIST#L1', 'SK': f'DATESENT#{day}', 'Word': {'Word id': f'w{n}', 'Simplified': '你'}})
+    lists = [{'list_id': 'L1'}]
+    dates = lambda d: [w['date_sent'] for w in get_review_words('L1', 7, lists, today=d)['L1']]
+    assert dates(None)[-1] == today.isoformat() and len(dates(None)) == 2
+    assert len(dates(today - timedelta(days=1))) == 1 and len(dates(today + timedelta(days=1))) == 3
+    assert set(sent_word_ids(table, 'L1', '')) == {'w-1', 'w0'}
+    assert set(sent_word_ids(table, 'L1', '', today + timedelta(days=1))) == {'w-1', 'w0', 'w1'}
+
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr('vocab_list_service.get_public_vocab_lists', lambda: lists)
+        for zone in ('Pacific/Kiritimati', 'Pacific/Pago_Pago', None):
+            event = {'queryStringParameters': {'list_id': 'L1', 'date_range': '30', **({'tz': zone} if zone else {})}}
+            words = json.loads(review(event, None)['body'])['L1']
+            assert words[-1]['date_sent'] == local_day(zone).isoformat()
+
+
+def test_sign_up_keeps_the_time_zone(dynamodb_table):
+    import subscription_service
+    for uid, zone, kept in (('a', TOKYO, TOKYO), ('b', 'Mars/Base', None), ('c', None, None)):
+        subscription_service.create_user('2026-12-29', uid, f'{uid}@b.com', 'simplified', zone)
+        assert dynamodb_table.get_item(Key={'PK': f'USER#{uid}', 'SK': f'USER#{uid}'})['Item'].get('Time zone') == kept

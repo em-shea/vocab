@@ -1,4 +1,5 @@
 """The daily push sender: who gets what, and what happens to dead devices."""
+from datetime import datetime, timezone
 from unittest import mock
 
 import pytest
@@ -52,15 +53,20 @@ def test_sends_to_each_device_once_and_removes_dead_ones(app, dynamodb_table):
     dynamodb_table.put_item(Item={'PK': 'USER#u1', 'SK': 'USER#u1', 'Email address': 'a@b.com'})
     users = [_user('u1', [('L1', 'simplified', 'subscribed')]), _user('u2', []), _user('u3', [('L1', 'simplified', 'subscribed')])]
     outcomes = {'https://push.example.com/live': 'sent', 'https://push.example.com/dead': 'gone'}
-    event = {'detail': {'idempotency-key': 'k1'}, 'time': 't'}
+    clock = mock.Mock(wraps=datetime)
+    clock.now.return_value = datetime(2026, 11, 24, 13, 0, tzinfo=timezone.utc)  # 8 am in New York
 
-    with mock.patch.object(app.review_word_service, 'get_review_words', return_value=WORDS), \
+    with mock.patch.object(app, 'datetime', clock), \
+         mock.patch.object(app.review_word_service, 'get_review_words', return_value=WORDS), \
          mock.patch.object(app.user_service, 'get_all_users', return_value=users), \
          mock.patch.object(app, 'vapid_private_key', return_value='private'), \
          mock.patch.object(app, 'send', side_effect=lambda item, message, key: outcomes[item['Endpoint']]) as send:
-        app.lambda_handler(event, '')
+        app.lambda_handler({}, '')
+        assert send.call_count == 0  # not 9 am yet
+        clock.now.return_value = datetime(2026, 11, 24, 14, 0, tzinfo=timezone.utc)
+        app.lambda_handler({}, '')
         assert send.call_count == 2  # u2 has no lists today; u3 has no device
-        app.lambda_handler(event, '')  # same event again: nothing more is sent
+        app.lambda_handler({}, '')  # the next run: nothing more is sent
         assert send.call_count == 2
 
     left = {i['SK'] for i in dynamodb_table.scan()['Items'] if i['PK'] == 'USER#u1'}

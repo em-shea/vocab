@@ -1,7 +1,8 @@
 import json
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 import quiz_results_service
 from get_quiz_results.app import lambda_handler
@@ -36,17 +37,13 @@ def test_quizzes_written_by_set_quiz_results_are_readable(dynamodb_table):
     assert results[0]["correct_answers"] == 8
 
 
-def test_a_quiz_says_when_it_was_saved(dynamodb_table):
-    today = datetime.today().strftime('%Y-%m-%d')
-    before = datetime.now(timezone.utc).replace(microsecond=0)
-    put_quiz_result("user-1", _quiz_body(), today)
-    after = datetime.now(timezone.utc)
+def test_a_quiz_says_the_learners_own_day(dynamodb_table):
+    put_quiz_result("user-1", {**_quiz_body(), 'time_zone': 'Pacific/Kiritimati'}, datetime.today().strftime('%Y-%m-%d'))
+    saved = quiz_results_service.retrieve_quiz_results("user-1", 7)[0]
+    assert saved["practice_day"] == datetime.now(ZoneInfo('Pacific/Kiritimati')).date().isoformat()
 
-    saved = quiz_results_service.retrieve_quiz_results("user-1", 7)[0]["created_at"]
-    assert before <= datetime.strptime(saved, '%Y-%m-%dT%H:%M:%S%z') <= after
-
-    # Quizzes saved before the time was kept have none.
-    assert quiz_results_service.format_quiz_results({'Quiz id': 'old', 'Date created': today}).created_at is None
+    # Quizzes from before 2026-12-29 have none.
+    assert quiz_results_service.format_quiz_results({'Quiz id': 'old'}).practice_day is None
 
 
 def test_quiz_taken_today_is_inside_the_range(dynamodb_table):

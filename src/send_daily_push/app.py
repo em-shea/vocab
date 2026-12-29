@@ -1,16 +1,17 @@
 import os
 import json
 import boto3
+from datetime import datetime, timezone
 from boto3.dynamodb.conditions import Key
 
+import delivery_service
 import user_service
 import review_word_service
 import dynamodb_service
 
 # Sends each device that opted in a notification with today's word for each
-# list its user takes (Emily, 2026-11-23). Runs on the same "todays-words-set"
-# event as the daily email, as a separate function, so a push problem can never
-# hold up or break the email.
+# list its user takes (Emily, 2026-11-23), at 9 am their time. A separate function
+# from the daily email, so a push problem can never hold up or break the email.
 #
 # Reads users, today's words and PUSH# items. The only write is removing a
 # PUSH# item the push service says no longer exists (404/410): that device
@@ -30,27 +31,28 @@ TEXT = {
 
 
 def lambda_handler(event, context):
-    print('event: ', event)
-    key = event['detail']['idempotency-key']
-    if idempotency_table.query(KeyConditionExpression=Key('IdempotencyKey').eq(key) & Key('Consumer').eq(CONSUMER))['Items']:
-        print(f'Push already sent for {key}')
-        return
-    idempotency_table.put_item(Item={'IdempotencyKey': key, 'Consumer': CONSUMER, 'Date': event.get('time', '')})
-
-    todays_words = dict(review_word_service.get_review_words(list_id=None, date_range=0))
+    """Runs every 15 minutes: notifies everyone who has just reached 9 am, or whom
+    an earlier run this morning missed (delivery_service)."""
     devices = devices_by_user(push_items())
     if not devices:
         print('No devices have notifications on.')
         return
 
-    private_key = vapid_private_key()
+    now = datetime.now(timezone.utc)
+    words, private_key = {}, None
     sent = removed = failed = 0
     for user in user_service.get_all_users():
         user_devices = devices.get(user.user_id)
-        if not user_devices:
+        day = delivery_service.due_day(user, now) if user_devices else None
+        if not day or delivery_service.was_sent(idempotency_table, user, day, CONSUMER):
             continue
-        message = build_message(user, todays_words)
+        if day not in words:
+            words[day] = dict(review_word_service.get_review_words(list_id=None, date_range=0, today=day))
+        message = build_message(user, words[day])
         if message is None:
+            continue
+        private_key = private_key or vapid_private_key()
+        if not delivery_service.claim(idempotency_table, user, day, CONSUMER):
             continue
         for item in user_devices:
             outcome = send(item, message, private_key)

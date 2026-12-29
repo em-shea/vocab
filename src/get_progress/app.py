@@ -22,10 +22,11 @@ def lambda_handler(event, context):
     cognito_id = event['requestContext']['authorizer']['claims']['sub']
     try:
         user = user_service.get_single_user(cognito_id)
-        items = progress_service.activity_items(table, cognito_id)
-        rows = progress_service.get_progress(table, cognito_id, user.subscriptions or [], items)
         zone = practice_service.pick_zone(practice_service.query_zone(event), user.time_zone)
-        streak = streak_service.get_streak(items, practice_service.local_day(zone), zone)
+        today = practice_service.local_day(zone)
+        items = progress_service.activity_items(table, cognito_id)
+        rows = progress_service.get_progress(table, cognito_id, user.subscriptions or [], items, today)
+        streak = streak_service.get_streak(items, today, zone)
         names = {l['list_id']: l.get('list_name', '') for l in vocab_list_service.get_vocab_lists_for_user(cognito_id)}
     except Exception as e:
         print(f"Error: failed to work out progress for {cognito_id}")

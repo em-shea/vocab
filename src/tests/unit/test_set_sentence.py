@@ -72,7 +72,8 @@ class SetSentenceTest(unittest.TestCase):
     @mock.patch('set_sentence.app.update_sentence', side_effect=mocked_update_sentence)
     def test_bad_dates_are_refused_and_nothing_is_saved(self, update_sentence_mock):
         today = datetime.now(timezone.utc).date()
-        for bad in [(today + timedelta(days=1)).isoformat(),
+        # Tomorrow is fine: it has already begun east of UTC.
+        for bad in [(today + timedelta(days=2)).isoformat(),
                     (today - timedelta(days=MAX_DAYS_BACK + 1)).isoformat(),
                     "21/11/2026", "yesterday"]:
             event_body = {"list_id": "123", "character_set": "simplified", "sentence": "好。", "sentence_id": "abc", "date": bad}
