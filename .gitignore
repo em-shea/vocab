@@ -113,3 +113,7 @@ venv.bak/
 .mypy_cache/
 email-samples/
 email-previews/
+
+# Time zone data, installed into the layer by the deploy (src/layer/requirements.txt)
+src/layer/python/tzdata/
+src/layer/python/tzdata-*.dist-info/

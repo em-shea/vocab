@@ -26,6 +26,7 @@ from boto3.dynamodb.conditions import Key
 
 import dynamodb_service
 import heroes_service
+import practice_service
 import progress_service
 import streak_service
 
@@ -143,7 +144,10 @@ def summary(table, handle, cognito_id, today):
     if not user or not user.get('Public profile'):
         return None
     items = progress_service.activity_items(table, cognito_id)
-    streak = streak_service.get_streak(items, today)
+    # The streak goes by their own today; the week by the learners' own days, as
+    # they were saved, against one shared Monday to Sunday.
+    zone = practice_service.pick_zone(user.get('Time zone'))
+    streak = streak_service.get_streak(items, practice_service.local_day(zone), zone)
     name, pinyin = _name(user)
     # Left out until heroes launch for everyone, so the site shows no column.
     heroes = ({'heroes': heroes_service.count_opened(table, cognito_id)}

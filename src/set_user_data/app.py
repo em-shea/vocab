@@ -3,6 +3,7 @@ import json
 import boto3
 from boto3.dynamodb.conditions import Key
 
+import practice_service
 import public_profile_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
@@ -73,6 +74,7 @@ UPDATABLE_FIELDS = {
     'feature_updates': 'Feature updates',
     'daily_email': 'Daily email',
     'quiz_settings': 'Quiz settings',
+    'time_zone': 'Time zone',
 }
 
 # Guard against a typo or a bad client writing something unexpected.
@@ -119,6 +121,9 @@ def update_user_data(cognito_user_id, body):
             continue
         if field == 'quiz_settings' and not valid_quiz_settings(value):
             print(f"Ignoring {field}: not settings the quiz page offers.")
+            continue
+        if field == 'time_zone' and not practice_service.valid_zone(value):
+            print(f"Ignoring {field}: not a time zone.")
             continue
         allowed = ALLOWED_VALUES.get(field)
         if allowed and value not in allowed:

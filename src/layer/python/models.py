@@ -113,3 +113,5 @@ class User:
     # The quiz page's settings (Emily, 2026-12-29): list_id, date_range,
     # question_quantity and writing. None until the learner first sets them.
     quiz_settings: Optional [dict] = None
+    # Where they last used the app, such as 'Europe/London'. None until it says.
+    time_zone: Optional [str] = None
