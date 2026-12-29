@@ -47,6 +47,7 @@ def put_quiz_result(cognito_id, body, date):
                 'Quiz id': body['quiz_id'],
                 'Quiz data': body['quiz_data'],
                 'Date created': date,
+                'Saved at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'List id': body['list_id'],
                 'Character set': body['character_set'],
                 'Question quantity': body['question_quantity'],

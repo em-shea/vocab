@@ -3,10 +3,9 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-import ksuid_service
 import quiz_results_service
 from get_quiz_results.app import lambda_handler
-from set_quiz_results.app import generate_quiz_id, put_quiz_result
+from set_quiz_results.app import put_quiz_result
 
 
 def _quiz_body(quiz_id="q1", correct=8):
@@ -38,18 +37,16 @@ def test_quizzes_written_by_set_quiz_results_are_readable(dynamodb_table):
 
 
 def test_a_quiz_says_when_it_was_saved(dynamodb_table):
-    """The time comes from the quiz id, so quizzes saved before this have it too."""
     today = datetime.today().strftime('%Y-%m-%d')
     before = datetime.now(timezone.utc).replace(microsecond=0)
-    put_quiz_result("user-1", _quiz_body(quiz_id=generate_quiz_id()), today)
+    put_quiz_result("user-1", _quiz_body(), today)
     after = datetime.now(timezone.utc)
 
     saved = quiz_results_service.retrieve_quiz_results("user-1", 7)[0]["created_at"]
     assert before <= datetime.strptime(saved, '%Y-%m-%dT%H:%M:%S%z') <= after
 
-    # An id of another kind has no time in it.
-    for other in ('q1', '', '5f0c1d9e-3c1b-4a55-9d0e-0a4c5b7e1f22'):
-        assert ksuid_service.created_at(other) is None
+    # Quizzes saved before the time was kept have none.
+    assert quiz_results_service.format_quiz_results({'Quiz id': 'old', 'Date created': today}).created_at is None
 
 
 def test_quiz_taken_today_is_inside_the_range(dynamodb_table):
