@@ -7,7 +7,6 @@ from boto3.dynamodb.conditions import Key
 from datetime import datetime, timedelta
 
 import dynamodb_service
-import ksuid_service
 
 import sys
 sys.path.append('../tests/')
@@ -57,7 +56,7 @@ def format_quiz_results(quiz_results_item):
         # old 'QUIZ#<id>' shape and returns '<date>#QUIZ#<id>' for real items
         quiz_id = quiz_results_item.get('Quiz id', ''),
         date_created = quiz_results_item.get('Date created', ''),
-        created_at = ksuid_service.created_at(quiz_results_item.get('Quiz id', '')),
+        created_at = quiz_results_item.get('Saved at'),
         list_id = quiz_results_item.get('List id', ''),
         character_set = quiz_results_item.get('Character set', ''),
         question_quantity = int(quiz_results_item.get('Question quantity', 0)),

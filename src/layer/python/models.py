@@ -49,8 +49,10 @@ class Quiz:
     quiz_data: List[QuizQuestionData]
     question_quantity: int
     correct_answers: int
-    # The time it was saved (UTC), read from quiz_id; date_created is only the day.
+    # The time it was saved ('2026-12-29T20:00:05Z'); date_created is only the day.
     # Tells a quiz from before the day's word was sent (20:00 UTC) from one after.
+    # None on quizzes saved before 2026-12-29. Not read from quiz_id: its clock was
+    # two hours off on GitHub's servers.
     created_at: Optional[str] = None
 
 @dataclass
