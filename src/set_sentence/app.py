@@ -4,6 +4,8 @@ import boto3
 from datetime import datetime, timedelta, timezone
 
 import api_response
+import heroes_service
+import practice_service
 import public_profile_service
 import ksuid_service
 
@@ -37,7 +39,7 @@ def lambda_handler(event, context):
 
     try:
         print("updating sentence... body: ", body)
-        response = update_sentence(cognito_id, body, date)
+        zone = update_sentence(cognito_id, body, date)
     except Exception as e:
         print(f"Error: Failed to update sentence - {body}")
         print(e)
@@ -45,6 +47,7 @@ def lambda_handler(event, context):
 
     # The id is returned so a client that sent none can update the same sentence later.
     _update_leaderboard_row(cognito_id)
+    heroes_service.sync_after_practice(table, cognito_id, zone)
     return api_response.response(200, f"Successfully saved sentence.", {"sentence_id": body["sentence_id"], "date": date})
 
 def sentence_date(value, today):
@@ -55,7 +58,8 @@ def sentence_date(value, today):
         date = datetime.strptime(str(value), '%Y-%m-%d').date()
     except ValueError:
         raise ValueError("Date must be YYYY-MM-DD.")
-    if date > today:
+    # A day ahead is fine: it is already tomorrow east of UTC.
+    if date > today + timedelta(days=1):
         raise ValueError("Date cannot be in the future.")
     if date < today - timedelta(days=MAX_DAYS_BACK):
         raise ValueError(f"Sentences can only be written for the last {MAX_DAYS_BACK} days.")
@@ -66,8 +70,9 @@ def generate_sentence_id():
     return sentence_id
 
 def update_sentence(cognito_id, body, date):
-    response = table.put_item(
-        Item = {
+    return practice_service.save(
+        table,
+        {
                 'PK': "USER#" + cognito_id,
                 'SK': "DATE#" + date + "#SENTENCE#" + body['sentence_id'],
                 'Sentence': body['sentence'],
@@ -80,9 +85,10 @@ def update_sentence(cognito_id, body, date):
                 'Word': body['word'],
                 'GSI1PK': "DATE#" + date,
                 'GSI1SK': "SENTENCE#" + body['sentence_id']
-            }
-        )
-    return response
+        },
+        body.get('time_zone'),
+        counts=bool(str(body['sentence']).strip()),
+    )
 
 
 def _update_leaderboard_row(cognito_id):

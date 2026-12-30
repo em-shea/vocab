@@ -45,3 +45,24 @@ def test_fixes_only_the_wrong_records(dynamodb_table):
     assert word(HSK6, 'DATESENT#2026-01-01')['Pinyin'] == 'gāng'
     # Running again finds nothing.
     assert fix_word_entries.plan(table) == []
+
+
+def test_reports_fixes_with_no_record_and_never_overwrites_a_later_edit(dynamodb_table):
+    table = dynamodb_table
+    _word(table, HSK6, 'Y', '熨', 'yù', 'reconciled; smooth')
+    _word(table, HSK6, 'W', '井', 'jǐng', 'well (for water); neat; orderly')
+    found = fix_word_entries.plan(table)
+    assert [i['SK'] for _, i in found] == ['WORD#Y']
+    missing = {f['word'] for f in fix_word_entries.unmatched(table, found)}
+    assert '粉色' in missing and not missing & {'熨', '井'}
+
+    # Someone edits the record between the read and the write.
+    _word(table, HSK6, 'Y', '熨', 'yù', 'edited by hand')
+    assert fix_word_entries.apply(table, found) == 0
+    assert table.get_item(Key={'PK': f'LIST#{HSK6}', 'SK': 'WORD#Y'})['Item']['Word']['Definition'] == 'edited by hand'
+
+
+def test_every_fix_changes_something_and_is_listed_once():
+    fixes = fix_word_entries.FIXES
+    assert len({(f['word'], f['level']) for f in fixes}) == len(fixes)
+    assert all(f['old'] != f['new'] and f['new']['english'] and f['new']['pinyin'] for f in fixes)

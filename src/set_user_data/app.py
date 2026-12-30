@@ -3,6 +3,7 @@ import json
 import boto3
 from boto3.dynamodb.conditions import Key
 
+import practice_service
 import public_profile_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
@@ -72,6 +73,8 @@ UPDATABLE_FIELDS = {
     'language_preference': 'Language preference',
     'feature_updates': 'Feature updates',
     'daily_email': 'Daily email',
+    'quiz_settings': 'Quiz settings',
+    'time_zone': 'Time zone',
 }
 
 # Guard against a typo or a bad client writing something unexpected.
@@ -81,6 +84,22 @@ ALLOWED_VALUES = {
 }
 # Fields that must be true or false (not 1, 0 or a string).
 BOOLEAN_FIELDS = {'feature_updates', 'daily_email'}
+
+# The quiz page's choices (vocab-frontend-vue: v2/src/lib/quiz.js, RANGES and LENGTHS).
+QUIZ_RANGES = {7, 14, 30}
+QUIZ_LENGTHS = {5, 10, 20}
+
+
+def valid_quiz_settings(value):
+    """All four settings, each one the quiz page offers, and nothing else."""
+    if not isinstance(value, dict) or set(value) != {'list_id', 'date_range', 'question_quantity', 'writing'}:
+        return False
+    return (
+        isinstance(value['list_id'], str) and 0 < len(value['list_id']) <= 64
+        and type(value['date_range']) is int and value['date_range'] in QUIZ_RANGES
+        and type(value['question_quantity']) is int and value['question_quantity'] in QUIZ_LENGTHS
+        and isinstance(value['writing'], bool)
+    )
 
 
 def update_user_data(cognito_user_id, body):
@@ -99,6 +118,12 @@ def update_user_data(cognito_user_id, body):
         value = body[field]
         if field in BOOLEAN_FIELDS and not isinstance(value, bool):
             print(f"Ignoring {field}: {value!r} is not true or false.")
+            continue
+        if field == 'quiz_settings' and not valid_quiz_settings(value):
+            print(f"Ignoring {field}: not settings the quiz page offers.")
+            continue
+        if field == 'time_zone' and not practice_service.valid_zone(value):
+            print(f"Ignoring {field}: not a time zone.")
             continue
         allowed = ALLOWED_VALUES.get(field)
         if allowed and value not in allowed:

@@ -46,7 +46,8 @@ def lambda_handler(event, context):
 
     try:
         subscription_service.create_user(
-            date, cognito_id, event_body['email'], event_body['character_set_preference']
+            date, cognito_id, event_body['email'], event_body['character_set_preference'],
+            event_body.get('time_zone')
         )
     except subscription_service.UserAlreadyExists:
         # Never fall through to modifying an existing user - that was the hole

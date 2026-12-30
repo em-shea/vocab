@@ -18,7 +18,7 @@ Parameters:
     Type: String
 
 Conditions:
-  IsStaging: !Equals [!Ref Stage, staging]  # unused since cutover; kept for later stage-only resources
+  IsStaging: !Equals [!Ref Stage, staging]
 
 Resources:
 
@@ -60,17 +60,15 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref DynamoDBTable
-        - EventBridgePutEventsPolicy:
-            EventBusName: !Ref EventBus
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
-          EVENT_BUS_NAME: !Ref EventBus
       Events:
         DailySchedule:
           Type: Schedule
           Properties:
-            Schedule: cron(0 20 * * ? *)
+            # Every hour, filling in only what is missing (app.py).
+            Schedule: cron(0 * * * ? *)
       Layers:
       - !Ref Layer
 
@@ -88,6 +86,8 @@ Resources:
       # exhausting either limit loses that day's send entirely, with no retry.
       # Memory scales with subscriber count (every user is held in memory at once);
       # duration is dominated by serial SES calls, so the timeout is the real guard.
+      # Since 2026-12-29 the send is spread over the day by time zone, and a run
+      # that is cut off is finished by the next one, 15 minutes later.
       MemorySize: 512
       Timeout: 300
       EventInvokeConfig:
@@ -107,6 +107,12 @@ Resources:
             TableName: !Ref DynamoDBTable
         - DynamoDBCrudPolicy:
             TableName: !Ref IdempotencyTable
+      Events:
+        # Whoever has reached 9 am where they are (delivery_service).
+        EveryQuarterHour:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0/15 * * * ? *)
       Environment:
         Variables:
           ANNOUNCEMENTS_BUCKET: !Ref VocabAnnouncementsBucket
@@ -117,6 +123,8 @@ Resources:
           EMAIL_DESIGN: v2
           # Click tracking on both stages since cutover (2026-12-11).
           SES_CONFIGURATION_SET: !Ref EmailConfigurationSet
+          # For the First hero badge. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Layers:
       - !Ref Layer
 
@@ -129,7 +137,7 @@ Resources:
       CodeUri: src/send_daily_push
       Description: Sends today's word as a web push notification to devices that opted in
       # Separate from SendDailyEmail on purpose: a push failure must never affect
-      # the email. Same trigger (todays-words-set), same no-retry rule.
+      # the email. Same schedule, same no-retry rule: the next run catches up.
       MemorySize: 512
       Timeout: 300
       EventInvokeConfig:
@@ -150,6 +158,12 @@ Resources:
             Condition:
               StringEquals:
                 kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+      Events:
+        # Whoever has reached 9 am where they are (delivery_service).
+        EveryQuarterHour:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0/15 * * * ? *)
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
@@ -396,6 +410,8 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # For the leaderboard's Heroes column. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetUserDataApi:
           Type: Api
@@ -447,6 +463,9 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetQuizResultsApi:
           Type: Api
@@ -503,6 +522,9 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetSentenceApi:
           Type: Api
@@ -538,6 +560,47 @@ Resources:
             RestApiId: !Ref VocabAppApi
             Path: /progress
             Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+      Layers:
+      - !Ref Layer
+
+  Heroes:
+    Type: 'AWS::Serverless::Function'
+    Properties:
+      FunctionName: !Sub Heroes-${Stage}
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      CodeUri: src/heroes
+      Description: The signed-in user's heroes and progress to the next one (writes only their own HERO# items and leaderboard row)
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+           TableName: !Ref DynamoDBTable
+        - DynamoDBWritePolicy:
+           TableName: !Ref DynamoDBTable
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
+      Events:
+        GetHeroesApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /heroes
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        OpenHeroApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VocabAppApi
+            Path: /heroes
+            Method: POST
             Auth:
               Authorizer: CognitoAuthorizer
       Layers:
@@ -655,6 +718,8 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # For the leaderboard's Heroes column. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         RefreshSchedule:
           Type: Schedule
@@ -687,6 +752,9 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref DynamoDBTable
+          # The day heroes start for everyone (heroes_service). Empty: only people
+          # switched on by scripts/turn_on_heroes.py. Same value wherever it is set.
+          HEROES_FROM: !If [IsStaging, '2026-12-26', '']
       Events:
         SetWritingApi:
           Type: Api
@@ -1084,35 +1152,6 @@ Resources:
     Type: AWS::Events::EventBus
     Properties:
       Name: !Sub VocabEventBus-${Stage}
-
-  TodaysWordsSetEventRule:
-    Type: AWS::Events::Rule
-    Properties:
-      EventBusName: !Ref EventBus
-      EventPattern:
-        detail-type:
-          - todays-words-set
-      Targets:
-        - Arn: !GetAtt SendDailyEmail.Arn
-          Id: SendDailyEmailFunction
-        - Arn: !GetAtt SendDailyPush.Arn
-          Id: SendDailyPushFunction
-
-  EventsToInvokeLambdaPolicyEmail:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref SendDailyEmail
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt TodaysWordsSetEventRule.Arn
-
-  EventsToInvokeLambdaPolicyPush:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref SendDailyPush
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt TodaysWordsSetEventRule.Arn
 
   # Logs all events for debugging
   CloudWatchLogsGroup:
@@ -1553,7 +1592,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub SendDailyEmailDidNotRunAlarm-${Stage}
-      AlarmDescription: SendDailyEmail did not run in the last 24 hours - subscribers received no email.
+      AlarmDescription: SendDailyEmail did not run in the last hour. It should run every 15 minutes.
       AlarmActions:
         - !Ref AlarmTopic
       Namespace: AWS/Lambda
@@ -1565,7 +1604,7 @@ Resources:
       Threshold: 1
       EvaluationPeriods: 1
       DatapointsToAlarm: 1
-      Period: 86400
+      Period: 3600
       Statistic: Sum
       TreatMissingData: breaching
 
@@ -1575,7 +1614,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub SendDailyEmailFailureAlarm-${Stage}
-      AlarmDescription: SendDailyEmail errored. It has MaximumRetryAttempts 0, so that day's send is lost.
+      AlarmDescription: SendDailyEmail errored. The next run, 15 minutes later, tries again until noon local time.
       AlarmActions:
         - !Ref AlarmTopic
       Namespace: AWS/Lambda
@@ -1639,7 +1678,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub SetTodaysWordsFailureAlarm-${Stage}
-      AlarmDescription: SetTodaysWords errored - the daily email will have no words to send.
+      AlarmDescription: SetTodaysWords errored. It runs every hour and fills in the next day's words, so there is time to fix it.
       AlarmActions:
         - !Ref AlarmTopic
       Namespace: AWS/Lambda

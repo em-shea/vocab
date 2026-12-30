@@ -101,9 +101,9 @@ def count_words(table, list_id):
     return len(items)
 
 
-def sent_word_ids(table, list_id, since):
+def sent_word_ids(table, list_id, since, today=None):
     """{word id: last date sent} for the list's words sent from `since` (YYYY-MM-DD, or '' for all) to today."""
-    today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    today = (today or datetime.now(timezone.utc)).strftime('%Y-%m-%d')
     start = 'DATESENT#' + (since or '0000-00-00')
     items = dynamodb_service.query_all_pages(
         table,
@@ -123,16 +123,17 @@ def sent_word_ids(table, list_id, since):
 
 
 def activity_items(table, cognito_id):
-    """Every dated activity item of the user: quizzes, sentences, stroke practice."""
+    """Every dated activity item of the user: quizzes, sentences, stroke practice
+    (DATE#...), and the practice days (DAY#..., practice_service)."""
     return dynamodb_service.query_all_pages(
         table,
-        KeyConditionExpression=Key('PK').eq('USER#' + cognito_id) & Key('SK').begins_with('DATE#'),
+        KeyConditionExpression=Key('PK').eq('USER#' + cognito_id) & Key('SK').between('DATE#', 'DAY#~'),
     )
 
 
-def get_progress(table, cognito_id, subscriptions, items=None):
+def get_progress(table, cognito_id, subscriptions, items=None, today=None):
     """subscriptions: the user's Subscription records (any status). items: the
-    user's activity items, if already read."""
+    user's activity items, if already read. today: their own date."""
     # One row per list; the earliest subscription date across its character sets.
     since = {}
     for sub in subscriptions:
@@ -145,6 +146,6 @@ def get_progress(table, cognito_id, subscriptions, items=None):
         return []
     stats = tally(items if items is not None else activity_items(table, cognito_id))
     return [
-        list_progress(list_id, count_words(table, list_id), sent_word_ids(table, list_id, date), stats)
+        list_progress(list_id, count_words(table, list_id), sent_word_ids(table, list_id, date, today), stats)
         for list_id, date in since.items()
     ]

@@ -49,6 +49,9 @@ class Quiz:
     quiz_data: List[QuizQuestionData]
     question_quantity: int
     correct_answers: int
+    # The learner's own date when they took it (practice_service); date_created is
+    # the UTC day. Words are dated the same way, so the two can be compared.
+    practice_day: Optional[str] = None
 
 @dataclass
 class Sentence:
@@ -105,3 +108,8 @@ class User:
     # Records from before this field existed have no attribute and count as
     # confirmed: ~140 long-time subscribers never signed in to the web app.
     email_confirmed: bool = True
+    # The quiz page's settings (Emily, 2026-12-29): list_id, date_range,
+    # question_quantity and writing. None until the learner first sets them.
+    quiz_settings: Optional [dict] = None
+    # Where they last used the app, such as 'Europe/London'. None until it says.
+    time_zone: Optional [str] = None

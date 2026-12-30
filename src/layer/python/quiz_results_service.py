@@ -56,6 +56,7 @@ def format_quiz_results(quiz_results_item):
         # old 'QUIZ#<id>' shape and returns '<date>#QUIZ#<id>' for real items
         quiz_id = quiz_results_item.get('Quiz id', ''),
         date_created = quiz_results_item.get('Date created', ''),
+        practice_day = quiz_results_item.get('Practice day'),
         list_id = quiz_results_item.get('List id', ''),
         character_set = quiz_results_item.get('Character set', ''),
         question_quantity = int(quiz_results_item.get('Question quantity', 0)),

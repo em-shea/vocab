@@ -6,6 +6,13 @@ on:
       - master
       - staging
 
+# One deploy at a time for each branch, so an older one can't finish last and
+# put the previous version back (it did on staging, 2026-12-26). Never cancels a
+# deploy that has started; if several wait, only the newest runs.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,6 +32,13 @@ jobs:
 
       - name: Run tests
         run: pytest --cov --cov-report=term-missing
+
+      # The Lambda runtime may not carry time zone data, so it goes in the layer.
+      # The check ignores this machine's own data.
+      - name: Add time zone data to the layer
+        run: |
+          pip install --no-deps -r src/layer/requirements.txt -t src/layer/python
+          PYTHONTZPATH="" PYTHONPATH=src/layer/python python -S -c "from zoneinfo import ZoneInfo; print(ZoneInfo('Europe/London'))"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

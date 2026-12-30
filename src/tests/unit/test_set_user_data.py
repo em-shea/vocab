@@ -5,6 +5,7 @@ from unittest import mock
 
 from boto3.dynamodb.conditions import Key
 
+import user_service
 from set_user_data.app import lambda_handler, update_user_data, NothingToUpdate
 
 
@@ -323,3 +324,33 @@ def test_daily_email_takes_only_true_or_false(dynamodb_table):
     except NothingToUpdate:
         pass
     assert _read(dynamodb_table)['Daily email'] is False
+
+
+QUIZ_SETTINGS = {'list_id': 'list-1', 'date_range': 14, 'question_quantity': 20, 'writing': False}
+
+
+def test_quiz_settings_are_saved_and_read_back_as_json(dynamodb_table):
+    dynamodb_table.put_item(Item=_user_item())
+    before = _read(dynamodb_table)
+    update_user_data('u1', {'quiz_settings': QUIZ_SETTINGS})
+    item = _read(dynamodb_table)
+    assert item.pop('Quiz settings') == QUIZ_SETTINGS
+    assert item == before  # nothing else on the record changes
+
+    user = user_service._format_user_data([_read(dynamodb_table)])
+    # DynamoDB hands numbers back as Decimal, which json.dumps refuses.
+    assert json.loads(json.dumps(user.quiz_settings)) == QUIZ_SETTINGS
+    assert user_service._format_user_data([_user_item()]).quiz_settings is None
+
+
+def test_quiz_settings_the_page_does_not_offer_are_ignored(dynamodb_table):
+    dynamodb_table.put_item(Item=_user_item())
+    bad = ['x', {}, {**QUIZ_SETTINGS, 'date_range': 9999}, {**QUIZ_SETTINGS, 'question_quantity': '10'},
+           {**QUIZ_SETTINGS, 'writing': 1}, {**QUIZ_SETTINGS, 'list_id': ''}, {**QUIZ_SETTINGS, 'extra': 1}]
+    for value in bad:
+        try:
+            update_user_data('u1', {'quiz_settings': value})
+            assert False, f'{value!r} should be ignored'
+        except NothingToUpdate:
+            pass
+    assert 'Quiz settings' not in _read(dynamodb_table)

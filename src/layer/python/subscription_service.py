@@ -3,6 +3,7 @@ import json
 import random
 import boto3
 
+import practice_service
 import vocab_list_service
 
 import sys
@@ -36,7 +37,7 @@ class UserAlreadyExists(Exception):
     """Raised when sign-up is attempted for a user that already exists."""
 
 
-def create_user(date, cognito_id, email_address, character_set_preference):
+def create_user(date, cognito_id, email_address, character_set_preference, time_zone=None):
     """Create a user, or raise UserAlreadyExists.
 
     The condition expression is what makes the public sign-up path safe: a caller
@@ -58,7 +59,9 @@ def create_user(date, cognito_id, email_address, character_set_preference):
                     'User alias pinyin': name['pinyin'],
                     'User alias emoji': "Not set",
                     'GSI1PK': "USER",
-                    'GSI1SK': "USER#" + cognito_id
+                    'GSI1SK': "USER#" + cognito_id,
+                    # For the 9 am send, from the first day (delivery_service).
+                    **({'Time zone': time_zone} if practice_service.valid_zone(time_zone) else {}),
                 },
                 ConditionExpression = "attribute_not_exists(PK)"
             )

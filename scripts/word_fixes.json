@@ -1,26 +1,600 @@
 [
   {
-    "word": "尽量", "level": 5,
-    "old": {"pinyin": "jìn liàng", "english": "to the full"},
-    "new": {"pinyin": "jǐn liàng", "english": "as much as possible; to the greatest extent"},
+    "word": "尽量",
+    "level": 5,
+    "old": {
+      "pinyin": "jìn liàng",
+      "english": "to the full"
+    },
+    "new": {
+      "pinyin": "jǐn liàng",
+      "english": "as much as possible; to the greatest extent"
+    },
     "why": "HSK 5 尽量 is jǐnliàng; the CC-CEDICT jìnliàng entry is a rare literary reading"
   },
   {
-    "word": "扛", "level": 6,
-    "old": {"pinyin": "gāng", "english": "to raise aloft with both hands"},
-    "new": {"pinyin": "káng", "english": "to carry on one's shoulder; to shoulder (a responsibility)"},
+    "word": "扛",
+    "level": 6,
+    "old": {
+      "pinyin": "gāng",
+      "english": "to raise aloft with both hands"
+    },
+    "new": {
+      "pinyin": "káng",
+      "english": "to carry on one's shoulder; to shoulder (a responsibility)"
+    },
     "why": "HSK 扛 is káng; gāng is a rare literary reading"
   },
   {
-    "word": "馋", "level": 6,
-    "old": {"pinyin": "chán", "english": "slander; defame; misrepresent; to speak maliciously"},
-    "new": {"pinyin": "chán", "english": "gluttonous; greedy (for food); to crave"},
+    "word": "馋",
+    "level": 6,
+    "old": {
+      "pinyin": "chán",
+      "english": "slander; defame; misrepresent; to speak maliciously"
+    },
+    "new": {
+      "pinyin": "chán",
+      "english": "gluttonous; greedy (for food); to crave"
+    },
     "why": "the old English belongs to 谗 (slander)"
   },
   {
-    "word": "兴隆", "level": 6,
-    "old": {"pinyin": "Xīng lóng", "english": "Xinglong county in Chengde 承德[Cheng2 de2], Hebei"},
-    "new": {"pinyin": "xīng lóng", "english": "prosperous; thriving; flourishing"},
+    "word": "兴隆",
+    "level": 6,
+    "old": {
+      "pinyin": "Xīng lóng",
+      "english": "Xinglong county in Chengde 承德[Cheng2 de2], Hebei"
+    },
+    "new": {
+      "pinyin": "xīng lóng",
+      "english": "prosperous; thriving; flourishing"
+    },
     "why": "HSK 兴隆 is the adjective, not the county"
+  },
+  {
+    "word": "霸道",
+    "level": 6,
+    "old": {
+      "pinyin": "bà dào",
+      "english": "the Way of the Hegemon, abbr. of 霸王之道; despotic rule; rule by might; evil as opposed to the Way of the King 王道; overbearing; tyranny; (of liquor, medicine etc) strong; potent"
+    },
+    "new": {
+      "pinyin": "bà dào",
+      "english": "overbearing; domineering; bossy; (of liquor, medicine) strong"
+    },
+    "why": "led with ancient political theory"
+  },
+  {
+    "word": "波涛汹涌",
+    "level": 6,
+    "old": {
+      "pinyin": "bō tāo xiōng yǒng",
+      "english": "tumultuous situations"
+    },
+    "new": {
+      "pinyin": "bō tāo xiōng yǒng",
+      "english": "(of the sea) rough; with surging waves; (fig.) turbulent"
+    },
+    "why": "the literal sense was missing"
+  },
+  {
+    "word": "场",
+    "level": 6,
+    "old": {
+      "pinyin": "chǎng",
+      "english": "threshing floor; classifier for events and happenings: spell, episode, bout"
+    },
+    "new": {
+      "pinyin": "chǎng",
+      "english": "classifier for shows, matches, games, etc.; place; field; stage"
+    },
+    "why": "\"threshing floor\" is cháng"
+  },
+  {
+    "word": "丑",
+    "level": 5,
+    "old": {
+      "pinyin": "chǒu",
+      "english": "clown; surname Chou; 2nd earthly branch: 1-3 a.m., 12th solar month (6th January to 3rd February), year of the Ox"
+    },
+    "new": {
+      "pinyin": "chǒu",
+      "english": "ugly; unsightly; shameful; clown (in Chinese opera)"
+    },
+    "why": "ugly was missing"
+  },
+  {
+    "word": "出神",
+    "level": 6,
+    "old": {
+      "pinyin": "chū shén",
+      "english": "entranced; Trance (music genre)"
+    },
+    "new": {
+      "pinyin": "chū shén",
+      "english": "lost in thought; absorbed; spellbound"
+    },
+    "why": "said \"Trance (music genre)\""
+  },
+  {
+    "word": "答辩",
+    "level": 6,
+    "old": {
+      "pinyin": "dá biàn",
+      "english": "to reply (to an accusation)"
+    },
+    "new": {
+      "pinyin": "dá biàn",
+      "english": "to defend (a thesis); to reply (to questions or an accusation)"
+    },
+    "why": "thesis defense was missing"
+  },
+  {
+    "word": "大方",
+    "level": 5,
+    "old": {
+      "pinyin": "dà fāng",
+      "english": "expert; scholar; mother earth; a type of green tea"
+    },
+    "new": {
+      "pinyin": "dà fang",
+      "english": "generous; natural and at ease; in good taste"
+    },
+    "why": "the old entry is dàfāng, a literary word for an expert"
+  },
+  {
+    "word": "带",
+    "level": 3,
+    "old": {
+      "pinyin": "dài",
+      "english": "band; belt; girdle; ribbon; tire; area; zone; region; CL:條|条[tiao2]; to wear; to carry; to lead; to bring; to look after; to raise"
+    },
+    "new": {
+      "pinyin": "dài",
+      "english": "to bring; to carry; to take along; to lead; to look after; to wear; belt; band; area; zone"
+    },
+    "why": "led with belt and band; the sentences use bring/take"
+  },
+  {
+    "word": "得罪",
+    "level": 6,
+    "old": {
+      "pinyin": "dé zuì",
+      "english": "to commit an offense; to violate the law; excuse me! (formal); see also 得罪|得罪[de2 zui5]"
+    },
+    "new": {
+      "pinyin": "dé zuì",
+      "english": "to offend (someone); to displease"
+    },
+    "why": "the everyday sense was missing"
+  },
+  {
+    "word": "等级",
+    "level": 6,
+    "old": {
+      "pinyin": "děng jí",
+      "english": "degree; rate"
+    },
+    "new": {
+      "pinyin": "děng jí",
+      "english": "grade; rank; level; class"
+    },
+    "why": "said degree; rate"
+  },
+  {
+    "word": "抵制",
+    "level": 6,
+    "old": {
+      "pinyin": "dǐ zhì",
+      "english": "to resit; to boycott; to refuse (to cooperate); to reject; resistance; refusal"
+    },
+    "new": {
+      "pinyin": "dǐ zhì",
+      "english": "to resist; to boycott; to reject"
+    },
+    "why": "typo: \"to resit\""
+  },
+  {
+    "word": "动机",
+    "level": 6,
+    "old": {
+      "pinyin": "dòng jī",
+      "english": "motor; locomotive; motive; motivation; intention"
+    },
+    "new": {
+      "pinyin": "dòng jī",
+      "english": "motive; motivation; intention"
+    },
+    "why": "motor and locomotive are not current senses"
+  },
+  {
+    "word": "粉色",
+    "level": 6,
+    "old": {
+      "pinyin": "fěn sè",
+      "english": "white; light pink; erotic; beautiful woman; powdered (with make-up)"
+    },
+    "new": {
+      "pinyin": "fěn sè",
+      "english": "pink"
+    },
+    "why": "said white, erotic, beautiful woman"
+  },
+  {
+    "word": "敷衍",
+    "level": 6,
+    "old": {
+      "pinyin": "fū yǎn",
+      "english": "to elaborate (on a theme); to expound (the classics); perfunctory; to skimp; to botch; to do sth half-heartedly or just for show; barely enough to get by"
+    },
+    "new": {
+      "pinyin": "fū yǎn",
+      "english": "to do something half-heartedly; to go through the motions; to brush (someone) off; perfunctory"
+    },
+    "why": "led with a literary sense"
+  },
+  {
+    "word": "俘虏",
+    "level": 6,
+    "old": {
+      "pinyin": "fú lǔ",
+      "english": "captive"
+    },
+    "new": {
+      "pinyin": "fú lǔ",
+      "english": "to capture; to take prisoner; captive; prisoner of war; (fig.) to captivate"
+    },
+    "why": "the verb was missing"
+  },
+  {
+    "word": "附和",
+    "level": 6,
+    "old": {
+      "pinyin": "fù hè",
+      "english": "to parrot; to crib; to copy sb's action or words; to trail sb's footsteps; copy-cat"
+    },
+    "new": {
+      "pinyin": "fù hè",
+      "english": "to go along with (others' opinions); to echo; to chime in"
+    },
+    "why": "said parrot, crib, copy-cat"
+  },
+  {
+    "word": "攻克",
+    "level": 6,
+    "old": {
+      "pinyin": "gōng kè",
+      "english": "to capture; to take"
+    },
+    "new": {
+      "pinyin": "gōng kè",
+      "english": "to capture (a stronghold); to overcome; to solve (a hard problem)"
+    },
+    "why": "overcome was missing; all sentences use it"
+  },
+  {
+    "word": "骨干",
+    "level": 6,
+    "old": {
+      "pinyin": "gǔ gàn",
+      "english": "diaphysis (long segment of a bone); fig. backbone"
+    },
+    "new": {
+      "pinyin": "gǔ gàn",
+      "english": "backbone; core member; mainstay"
+    },
+    "why": "led with a term from anatomy"
+  },
+  {
+    "word": "呵",
+    "level": 6,
+    "old": {
+      "pinyin": "hē",
+      "english": "to scold in a loud voice; to yawn"
+    },
+    "new": {
+      "pinyin": "hē",
+      "english": "to breathe out (warm air); to scold; oh!; ah!"
+    },
+    "why": "breathing out was missing; \"to yawn\" is wrong"
+  },
+  {
+    "word": "将军",
+    "level": 6,
+    "old": {
+      "pinyin": "jiāng jūn",
+      "english": "(Military) admiral; (chess) to check; to embarrass"
+    },
+    "new": {
+      "pinyin": "jiāng jūn",
+      "english": "general (high-ranking military officer); (chess) to check"
+    },
+    "why": "said admiral; general was missing"
+  },
+  {
+    "word": "井",
+    "level": 6,
+    "old": {
+      "pinyin": "jǐng",
+      "english": "warn; well; surname Jing; CL:口[kou3]"
+    },
+    "new": {
+      "pinyin": "jǐng",
+      "english": "well (for water); neat; orderly"
+    },
+    "why": "\"warn\" is wrong"
+  },
+  {
+    "word": "轮船",
+    "level": 6,
+    "old": {
+      "pinyin": "lún chuán",
+      "english": "steamship; CL:艘[sou1]"
+    },
+    "new": {
+      "pinyin": "lún chuán",
+      "english": "ship; steamship; CL:艘[sou1]"
+    },
+    "why": "only steamship, which is dated"
+  },
+  {
+    "word": "啰唆",
+    "level": 6,
+    "old": {
+      "pinyin": "luō suo",
+      "english": "to grumble"
+    },
+    "new": {
+      "pinyin": "luō suo",
+      "english": "long-winded; wordy; to go on and on; fussy; troublesome"
+    },
+    "why": "said only \"to grumble\""
+  },
+  {
+    "word": "慢性",
+    "level": 6,
+    "old": {
+      "pinyin": "màn xìng",
+      "english": "slow and patient; chronic (disease); slow to take effect (e.g. a slow poison)"
+    },
+    "new": {
+      "pinyin": "màn xìng",
+      "english": "chronic; slow to take effect"
+    },
+    "why": "led with \"slow and patient\""
+  },
+  {
+    "word": "蒙",
+    "level": 6,
+    "old": {
+      "pinyin": "méng",
+      "english": "drizzle; mist"
+    },
+    "new": {
+      "pinyin": "méng",
+      "english": "to cover; misty; drizzly; to receive (a favor)"
+    },
+    "why": "to cover was missing"
+  },
+  {
+    "word": "梦想",
+    "level": 6,
+    "old": {
+      "pinyin": "mèng xiǎng",
+      "english": "to dream of; to hope in vain"
+    },
+    "new": {
+      "pinyin": "mèng xiǎng",
+      "english": "dream; aspiration; to dream of"
+    },
+    "why": "the noun was missing; said \"to hope in vain\""
+  },
+  {
+    "word": "嗯",
+    "level": 6,
+    "old": {
+      "pinyin": "ńg",
+      "english": "(a groaning sound)"
+    },
+    "new": {
+      "pinyin": "ǹg",
+      "english": "mm; uh-huh; yes (showing agreement)"
+    },
+    "why": "said \"a groaning sound\"; agreement is read ǹg"
+  },
+  {
+    "word": "腮",
+    "level": 6,
+    "old": {
+      "pinyin": "sāi",
+      "english": "cheek (esp. lower cheek); jaw; gills (of fish)"
+    },
+    "new": {
+      "pinyin": "sāi",
+      "english": "cheek; lower part of the face"
+    },
+    "why": "fish gills are written 鳃"
+  },
+  {
+    "word": "书记",
+    "level": 6,
+    "old": {
+      "pinyin": "shū ji",
+      "english": "secretary; clerk; CL:個|个[ge4]"
+    },
+    "new": {
+      "pinyin": "shū ji",
+      "english": "secretary (of a Party or Youth League branch); clerk"
+    },
+    "why": "the main modern sense was missing"
+  },
+  {
+    "word": "素质",
+    "level": 6,
+    "old": {
+      "pinyin": "sù zhì",
+      "english": "inner quality; basic essence; change over time"
+    },
+    "new": {
+      "pinyin": "sù zhì",
+      "english": "personal quality; character; caliber"
+    },
+    "why": "\"change over time\" is wrong"
+  },
+  {
+    "word": "团结",
+    "level": 6,
+    "old": {
+      "pinyin": "tuán jié",
+      "english": "a rally; to hold a rally; to join forces"
+    },
+    "new": {
+      "pinyin": "tuán jié",
+      "english": "to unite; to join forces; united; unity"
+    },
+    "why": "\"a rally\" is wrong"
+  },
+  {
+    "word": "系",
+    "level": 5,
+    "old": {
+      "pinyin": "xì",
+      "english": "to connect; to relate to; to tie up; to bind; to be (literary)"
+    },
+    "new": {
+      "pinyin": "xì",
+      "english": "(university) department; faculty; system; series; to relate to"
+    },
+    "why": "department was missing"
+  },
+  {
+    "word": "贤惠",
+    "level": 6,
+    "old": {
+      "pinyin": "xián huì",
+      "english": "chaste; virtuous"
+    },
+    "new": {
+      "pinyin": "xián huì",
+      "english": "(of a wife or mother) kind, capable and good at running a home"
+    },
+    "why": "\"chaste\" is wrong"
+  },
+  {
+    "word": "项",
+    "level": 6,
+    "old": {
+      "pinyin": "xiàng",
+      "english": "neck; sum; funds"
+    },
+    "new": {
+      "pinyin": "xiàng",
+      "english": "item; classifier for tasks, projects, rules, etc.; sum (of money); nape (of the neck)"
+    },
+    "why": "item and the classifier were missing"
+  },
+  {
+    "word": "许可",
+    "level": 6,
+    "old": {
+      "pinyin": "xǔ kě",
+      "english": "to allow; to permit"
+    },
+    "new": {
+      "pinyin": "xǔ kě",
+      "english": "to allow; to permit; permission; permit"
+    },
+    "why": "the noun was missing"
+  },
+  {
+    "word": "意向",
+    "level": 6,
+    "old": {
+      "pinyin": "yì xiàng",
+      "english": "disposition"
+    },
+    "new": {
+      "pinyin": "yì xiàng",
+      "english": "intention; interest (in doing something)"
+    },
+    "why": "said only \"disposition\""
+  },
+  {
+    "word": "熨",
+    "level": 6,
+    "old": {
+      "pinyin": "yù",
+      "english": "reconciled; smooth"
+    },
+    "new": {
+      "pinyin": "yùn",
+      "english": "to iron; to press (clothes)"
+    },
+    "why": "yù is only in 熨帖; HSK 熨 is yùn, to iron"
+  },
+  {
+    "word": "冤枉",
+    "level": 6,
+    "old": {
+      "pinyin": "yuān wang",
+      "english": "hatred; injustice; bad luck; unjust treatment; wronged; not worthwhile"
+    },
+    "new": {
+      "pinyin": "yuān wang",
+      "english": "to accuse wrongly; to treat unjustly; wronged; not worthwhile"
+    },
+    "why": "\"hatred\" is wrong; the verb was missing"
+  },
+  {
+    "word": "元",
+    "level": 4,
+    "old": {
+      "pinyin": "yuán",
+      "english": "first; primary; basic"
+    },
+    "new": {
+      "pinyin": "yuán",
+      "english": "yuan (unit of Chinese currency); first; primary"
+    },
+    "why": "the currency was missing"
+  },
+  {
+    "word": "运动",
+    "level": 2,
+    "old": {
+      "pinyin": "yùn dòng",
+      "english": "movement; campaign; CL: 場|场[chang3]; sports"
+    },
+    "new": {
+      "pinyin": "yùn dòng",
+      "english": "sports; exercise; to exercise; movement; campaign"
+    },
+    "why": "exercise was missing"
+  },
+  {
+    "word": "造型",
+    "level": 6,
+    "old": {
+      "pinyin": "zào xíng",
+      "english": "modeling; mold-making; model or mold; molding"
+    },
+    "new": {
+      "pinyin": "zào xíng",
+      "english": "shape; design; look; style; to model; modeling"
+    },
+    "why": "shape and look were missing"
+  },
+  {
+    "word": "座",
+    "level": 4,
+    "old": {
+      "pinyin": "zuò",
+      "english": "seat; base; stand; CL:個|个[ge4]; classifier for buildings, mountains and similar immovable objects"
+    },
+    "new": {
+      "pinyin": "zuò",
+      "english": "classifier for buildings, mountains, bridges and similar; seat; base; stand"
+    },
+    "why": "classifier was last; all sentences use it"
   }
 ]

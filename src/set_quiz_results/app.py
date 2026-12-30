@@ -5,6 +5,8 @@ import datetime
 from boto3.dynamodb.conditions import Key
 
 import api_response
+import heroes_service
+import practice_service
 import public_profile_service
 import ksuid_service
 
@@ -22,14 +24,14 @@ def lambda_handler(event, context):
     body["quiz_id"] = generate_quiz_id()
 
     try:
-        response = put_quiz_result(cognito_id, body, date)
-        print(response)
+        zone = put_quiz_result(cognito_id, body, date)
     except Exception as e:
         print(f"Error: Failed to put quiz result - {body}")
         print(e)
         return api_response.response(502, f"Failed to put quiz results record.")
 
     _update_leaderboard_row(cognito_id)
+    heroes_service.sync_after_practice(table, cognito_id, zone)
     return api_response.response(200, f"Successfully put quiz results record.")
 
 def generate_quiz_id():
@@ -45,6 +47,7 @@ def put_quiz_result(cognito_id, body, date):
                 'Quiz id': body['quiz_id'],
                 'Quiz data': body['quiz_data'],
                 'Date created': date,
+                'Saved at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'List id': body['list_id'],
                 'Character set': body['character_set'],
                 'Question quantity': body['question_quantity'],
@@ -53,8 +56,8 @@ def put_quiz_result(cognito_id, body, date):
                 'GSI1SK': "QUIZ#" + body['quiz_id']
             }
 
-    response = table.put_item(Item = data)
-    return response
+    # date is the UTC day; the learner's own day is added here.
+    return practice_service.save(table, data, body.get('time_zone'))
 
 
 def _update_leaderboard_row(cognito_id):

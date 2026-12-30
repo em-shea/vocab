@@ -25,6 +25,8 @@ from datetime import datetime, timedelta, timezone
 from boto3.dynamodb.conditions import Key
 
 import dynamodb_service
+import heroes_service
+import practice_service
 import progress_service
 import streak_service
 
@@ -39,6 +41,7 @@ BADGES = [
     'first_quiz',
     'first_sentence',
     'first_stroke_order',
+    'first_hero',  # Emily, 2026-12-27
 ]
 
 
@@ -92,7 +95,8 @@ def set_public(table, cognito_id, public):
     return {'public': bool(public), 'handle': handle}
 
 
-def badges(user_item, items, best_streak):
+def badges(user_item, items, best_streak, heroes=0):
+    """The badges earned. `heroes` is how many heroes they have revealed."""
     kinds = set()
     for item in items:
         sk = item.get('SK', '')
@@ -109,6 +113,7 @@ def badges(user_item, items, best_streak):
         'first_quiz': 'quiz' in kinds,
         'first_sentence': 'sentence' in kinds,
         'first_stroke_order': 'writing' in kinds,
+        'first_hero': heroes > 0,
     }
     return [b for b in BADGES if earned[b]]
 
@@ -139,15 +144,22 @@ def summary(table, handle, cognito_id, today):
     if not user or not user.get('Public profile'):
         return None
     items = progress_service.activity_items(table, cognito_id)
-    streak = streak_service.get_streak(items, today)
+    # The streak goes by their own today; the week by the learners' own days, as
+    # they were saved, against one shared Monday to Sunday.
+    zone = practice_service.pick_zone(user.get('Time zone'))
+    streak = streak_service.get_streak(items, practice_service.local_day(zone), zone)
     name, pinyin = _name(user)
+    # Left out until heroes launch for everyone, so the site shows no column.
+    heroes = ({'heroes': heroes_service.count_opened(table, cognito_id)}
+              if heroes_service.on_for_everyone(today) else {})
     return {
+        **heroes,
         'handle': handle,
         'name': name,
         'name_pinyin': pinyin,
         'joined': str(user.get('Date created') or '')[:7] or None,
         'streak': {'current': streak['current'], 'best': streak['best']},
-        'badges': badges(user, items, streak['best']),
+        'badges': badges(user, items, streak['best'], heroes.get('heroes', 0)),
         'week': week_activity(items, today),
         # Monday to Sunday before this week; used for last week's top 3.
         '_last_week': week_activity(items, week_start(today) - timedelta(days=1),
@@ -268,7 +280,7 @@ def get_leaderboard(table, today=None, now=None):
 
 def update_my_row(table, cognito_id, today=None):
     """Recompute one person's row in the cached leaderboard. Called after they
-    save practice or change their name. No cache for today means nothing to
+    save practice, change their name or reveal a hero. No cache for today means nothing to
     update: the next visit rebuilds it with this person included. Writes only
     the cache item."""
     today = today or datetime.now(timezone.utc).date()

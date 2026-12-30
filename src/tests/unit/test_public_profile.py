@@ -74,6 +74,7 @@ def test_badges():
     assert svc.badges({'Founding tester': True}, [], 0) == ['founding_tester', 'new_user']
     # On the leaderboard was dropped when everyone joined it (Emily, 2026-12-10).
     assert svc.badges({'Public handle': 'abc23456'}, [], 0) == ['new_user']
+    assert svc.badges({}, [], 0, heroes=1) == ['new_user', 'first_hero']
 
 
 def test_week_counts_monday_to_today_only():
@@ -191,3 +192,25 @@ def test_saving_practice_updates_your_own_row_at_once(dynamodb_table):
     assert ranks[b_handle] == 1 and len(ranks) == 2
     # No cache for today: nothing to update.
     assert not svc.update_my_row(dynamodb_table, 'b', TODAY + timedelta(days=1))
+
+
+def test_leaderboard_counts_revealed_heroes_once_heroes_have_launched(dynamodb_table, monkeypatch):
+    from heroes.app import lambda_handler as heroes_handler
+    today = svc.datetime.now(svc.timezone.utc).date()
+    _user(dynamodb_table, 'a')
+    svc.set_public(dynamodb_table, 'a', True)
+    _act(dynamodb_table, 'a', today)
+    monkeypatch.setenv('HEROES_FROM', '')
+    assert 'heroes' not in svc.refresh_leaderboard(dynamodb_table)['entries'][0]
+
+    monkeypatch.setenv('HEROES_FROM', '2026-01-01')
+    for hero in ('lin-chong', 'du-qian'):
+        dynamodb_table.put_item(Item={'PK': 'USER#a', 'SK': f'HERO#{hero}', 'Earned on': today.isoformat()})
+    dynamodb_table.put_item(Item={'PK': 'USER#a', 'SK': 'HERO#PROGRESS', 'Past credit': 2, 'Started on': '2026-01-01'})
+    row = svc.refresh_leaderboard(dynamodb_table)['entries'][0]
+    assert row['heroes'] == 0 and 'first_hero' not in row['badges']
+    # Revealing one shows at once, without waiting for the rebuild.
+    event = {**_event('a', {'hero': 'lin-chong'}), 'httpMethod': 'POST'}
+    assert heroes_handler(event, '')['statusCode'] == 200
+    row = svc.get_leaderboard(dynamodb_table)['entries'][0]
+    assert row['heroes'] == 1 and 'first_hero' in row['badges']

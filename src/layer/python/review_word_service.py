@@ -12,9 +12,11 @@ import vocab_list_service
 
 table = boto3.resource('dynamodb', region_name=os.environ['AWS_REGION']).Table(os.environ['TABLE_NAME'])
 
-def get_review_words(list_id, date_range, vocab_lists=None):
-
-    todays_date = format_date(datetime.today())
+def get_review_words(list_id, date_range, vocab_lists=None, today=None):
+    """Words sent up to `today`, the reader's own date (UTC's if not given). The next
+    day's words are already stored, so nothing may read past it."""
+    today = today or datetime.today()
+    todays_date = format_date(today)
 
     # Read the list set per call rather than once at module import. A module-level
     # cache is frozen for the life of a warm Lambda container, so a newly created
@@ -26,9 +28,9 @@ def get_review_words(list_id, date_range, vocab_lists=None):
 
     filtered_lists = [l for l in vocab_lists if (list_id is None or l['list_id'] == list_id)]
 
-    from_date = format_date(datetime.today() - timedelta(days=int(7)))
+    from_date = format_date(today - timedelta(days=int(7)))
     if date_range is not None:
-        from_date = format_date(datetime.today() - timedelta(days=int(date_range)))
+        from_date = format_date(today - timedelta(days=int(date_range)))
 
     review_words = defaultdict(list)
     for vocab_list in filtered_lists:
