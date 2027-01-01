@@ -150,28 +150,53 @@ def test_redoing_a_getting_started_step_does_not_move_the_first_hero(table):
     assert sync(table, USER, day(2))['next']['days'] == 2
 
 
-@pytest.mark.parametrize('past_days, heroes', [(2, 0), (3, 1), (5, 1), (6, 2), (9, 3), (40, 3)])
-def test_past_practice_gives_up_to_three_heroes(table, past_days, heroes):
-    for n in range(past_days):
+def test_past_practice_gives_no_heroes(table):
+    for n in range(40):
         practice(table, -1 - n)
     r = sync(table, USER, day(0))
-    assert names(r) == ORDER[:heroes] and r['unopened'] == heroes and r['next']['days'] == 0
+    assert names(r) == [] and r['next'] == {'days': 0, 'days_needed': 3, 'days_left': 3, 'first': True}
+    practice(table, 0)
+    assert sync(table, USER, day(0))['next']['days'] == 1
 
 
-def test_getting_started_finished_before_launch_gives_one_hero(table):
-    getting_started(table, -1)
-    r = sync(table, USER, day(0))
-    assert names(r) == ['lin-chong'] and r['next']['days'] == 0
-    getting_started(table, 0)
-    r = sync(table, USER, day(0))
+@pytest.mark.parametrize('visited_first', [True, False])
+def test_getting_started_finished_before_launch_brings_the_first_hero_at_the_next_practice(table, visited_first):
+    getting_started(table, -9)
+    practice(table, -2)
+    if visited_first:
+        r = sync(table, USER, day(0))
+        assert names(r) == [] and r['next'] == {'days': 0, 'days_needed': 1, 'days_left': 1, 'first': True}
+    practice(table, 4)
+    r = sync(table, USER, day(4))
+    assert names(r) == ['lin-chong'] and r['earned_today']
+    assert r['next'] == {'days': 0, 'days_needed': 3, 'days_left': 3, 'first': False}
+    practice(table, 5)
+    r = sync(table, USER, day(5))
     assert names(r) == ['lin-chong'] and r['next']['days'] == 1
 
 
-def test_past_credit_is_fixed_the_first_time(table):
+def test_practicing_an_old_word_again_still_brings_the_first_hero(table):
+    # Rewrites the item that finished Getting started, so it now looks finished today.
+    getting_started(table, -3)
+    practice(table, -3, 'WRITING', written=0)
+    assert names(sync(table, USER, day(0))) == ['lin-chong']
+
+
+def test_a_sentence_filed_under_an_older_day_gives_nothing(table):
     sync(table, USER, day(0))
-    for n in range(12):  # e.g. a sentence filed under an older word's date
+    for n in range(12):
         practice(table, -1 - n)
     assert names(sync(table, USER, day(0))) == []
+
+
+def test_heroes_given_for_past_practice_before_the_rule_changed_are_kept(table):
+    sync(table, USER, day(0))
+    table.update_item(Key={'PK': PK, 'SK': 'HERO#PROGRESS'}, UpdateExpression='SET #c = :c',
+                      ExpressionAttributeNames={'#c': 'Past credit'}, ExpressionAttributeValues={':c': 3})
+    assert names(sync(table, USER, day(0))) == ORDER[:3]
+    for n in range(3):
+        practice(table, n)
+    assert names(sync(table, USER, day(2))) == ORDER[:4]
 
 
 def test_having_every_hero_and_then_one_is_added(table, monkeypatch):
@@ -214,7 +239,7 @@ def _data(response, status=200):
 
 
 def test_opening_heroes_through_the_api(table, monkeypatch):
-    monkeypatch.setenv('HEROES_FROM', '2020-01-10')
+    monkeypatch.setenv('HEROES_FROM', '2020-01-01')
     for n in range(8):
         table.put_item(Item={'PK': PK, 'SK': f'DATE#2020-01-0{n + 1}#QUIZ#x'})
     assert _data(lambda_handler(_event('GET'), ''))['unopened'] == 2

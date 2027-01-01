@@ -6,8 +6,9 @@
 - The first hero comes from finishing Getting started (one quiz, one sentence
   and one stroke order practice), or after DAYS_PER_HERO practice days,
   whichever is first. Counting toward the next one starts on the next day.
-- Practice from before heroes launched gives one hero per DAYS_PER_HERO days,
-  up to PAST_CREDIT_MAX, or one if Getting started was already finished.
+- Everyone starts with no heroes (Emily, 2027-01-01): practice from before heroes
+  launched earns none. Someone who had already finished Getting started gets
+  their first at their first practice after launch.
 - Everyone gets the heroes in ORDER. When someone has them all, their practice
   days keep counting toward heroes added later.
 
@@ -18,8 +19,9 @@ everyone. With neither, nothing here reads further or writes anything.
 Items written, all under the user's PK, only ever added to:
 - SK HERO#<hero>: 'Earned on', and 'Opened at' once revealed. Written once, so a
   later change to the rules or the order can't take a hero away.
-- SK HERO#PROGRESS: 'Practice days' (a set), 'Started on', 'Past credit'
-  and 'First hero on'.
+- SK HERO#PROGRESS: 'Practice days' (a set), 'Started on', 'First hero on' and
+  'Past credit' (heroes given without practice: 0 for everyone now, more on
+  staging accounts from before 2027-01-01 or moved along by staging_heroes.py).
   The days are kept here because practicing the same word again replaces its
   earlier activity item, which would make a past practice day disappear.
 """
@@ -34,7 +36,6 @@ import progress_service
 import streak_service
 
 DAYS_PER_HERO = 3  # Emily, 2026-12-27; was 4
-PAST_CREDIT_MAX = 3
 
 # The order heroes arrive in (Emily, 2026-12-27): well-known, varied stories first,
 # not the novel's joining order. Similar stories are kept apart: the treasure
@@ -75,20 +76,16 @@ def steps_done_on(items, today):
     return max(first.values()) if len(first) == len(STEP_MARKERS) else None
 
 
-def work_out(days, start, steps_on, credit=None, first_on=None):
+def work_out(days, start, steps_on, credit=0, first_on=None):
     """Which days earned a hero, and how far along the next one is. `credit` and
-    `first_on` are the stored values, which win over working them out again."""
-    past = [d for d in days if d < start]
+    `first_on` are the stored values; a stored `first_on` wins over working it
+    out again."""
     new = sorted(d for d in days if d >= start)
-    if credit is None:
-        credit = min(PAST_CREDIT_MAX, len(past) // DAYS_PER_HERO)
-        if not credit and steps_on and steps_on < start:
-            credit = 1
-
     earned = [start] * credit
     if not credit:
         if not first_on:
-            candidates = [steps_on] if steps_on else []
+            # Getting started finished before launch counts from the first practice since.
+            candidates = [steps_on] if steps_on and steps_on >= start else new[:1] if steps_on else []
             candidates += new[DAYS_PER_HERO - 1:DAYS_PER_HERO]
             first_on = min(candidates) if candidates else None
         if first_on:
@@ -96,7 +93,7 @@ def work_out(days, start, steps_on, credit=None, first_on=None):
             new = [d for d in new if d > first_on]
     if earned:
         earned += new[DAYS_PER_HERO - 1::DAYS_PER_HERO]
-    return {'credit': credit, 'first_on': first_on, 'earned': earned,
+    return {'first_on': first_on, 'earned': earned,
             'days': len(new) % DAYS_PER_HERO}
 
 
@@ -156,13 +153,13 @@ def sync(table, cognito_id, today=None, zone=None):
     days = saved_days | {d for d in counts if d <= today}
 
     credit = progress.get('Past credit')
-    result = work_out(days, start, steps_done_on(items, today),
-                      None if credit is None else int(credit), progress.get('First hero on'))
+    steps_on = steps_done_on(items, today)
+    result = work_out(days, start, steps_on, int(credit or 0), progress.get('First hero on'))
 
     sets, values = [], {}
     if credit is None:
         sets += ['#c = if_not_exists(#c, :c)', '#s = if_not_exists(#s, :s)']
-        values.update({':c': result['credit'], ':s': start})
+        values.update({':c': 0, ':s': start})
     if result['first_on'] and not progress.get('First hero on'):
         sets.append('#f = if_not_exists(#f, :f)')
         values[':f'] = result['first_on']
@@ -191,6 +188,9 @@ def sync(table, cognito_id, today=None, zone=None):
     heroes = sorted(({'hero': h, 'earned_on': i['Earned on'], 'opened': bool(i.get('Opened at'))}
                      for h, i in owned.items()),
                     key=lambda h: (h['earned_on'], rank.get(h['hero'], len(ORDER))))
+    # Getting started already done and no hero yet: the next practice brings one.
+    needed = 1 if steps_on and not heroes else DAYS_PER_HERO
+    done = result['days'] if needed == DAYS_PER_HERO else 0
     return {
         'enabled': True,
         'heroes': heroes,
@@ -198,9 +198,9 @@ def sync(table, cognito_id, today=None, zone=None):
         'total': len(ORDER),
         'all_joined': not waiting,
         'next': {
-            'days': result['days'],
-            'days_needed': DAYS_PER_HERO,
-            'days_left': DAYS_PER_HERO - result['days'],
+            'days': done,
+            'days_needed': needed,
+            'days_left': needed - done,
             # Until the first hero, finishing Getting started brings one sooner.
             'first': not heroes,
         },

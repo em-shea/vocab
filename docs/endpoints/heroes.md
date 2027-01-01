@@ -18,5 +18,6 @@ The rules are at the top of `src/layer/python/heroes_service.py`. While heroes a
 }
 ```
 
+- `next.days_needed` is 3, or 1 for someone who finished Getting started before heroes launched and has no hero yet: their first practice brings one.
 - `earned_today`: show the bar as full; `next.days` has already gone back to 0.
 - `all_joined`: they have every hero so far. Practice days keep counting toward heroes added later.

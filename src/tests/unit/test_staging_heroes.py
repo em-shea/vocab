@@ -40,9 +40,14 @@ def test_unopen_puts_heroes_back_in_the_inbox(table):
     assert sync(table, USER)['unopened'] == 2
 
 
-def test_reset_deletes_only_that_accounts_hero_items(table):
+def test_reset_deletes_only_that_accounts_hero_items_and_starts_from_today(table):
     staging_heroes.give(table, PK, 3)
-    staging_heroes.reset(table, PK)
+    for n in range(3, 9):
+        table.put_item(Item={'PK': PK, 'SK': f'DATE#2020-01-0{n}#QUIZ#x'})
+    staging_heroes.reset(table, PK, '2020-01-09')
+    assert names(table) == []  # the days before the reset don't count again
+    for n in range(3, 9):
+        table.delete_item(Key={'PK': PK, 'SK': f'DATE#2020-01-0{n}#QUIZ#x'})
     left = lambda pk: [i['SK'] for i in table.query(KeyConditionExpression=Key('PK').eq(pk))['Items']]
-    assert left(PK) == ['DATE#2020-01-02#QUIZ#x', 'LIST#L', PK]
+    assert left(PK) == ['DATE#2020-01-02#QUIZ#x', 'HERO#PROGRESS', 'LIST#L', PK]
     assert left('USER#other') == ['DATE#2020-01-02#QUIZ#x', 'HERO#yan-qing', 'USER#other']

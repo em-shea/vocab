@@ -7,8 +7,9 @@ Usage (on your laptop, after `awsp em`):
     python scripts/staging_heroes.py you@example.com --reset        # start again from nothing
 
 --give and --unopen change only that account's HERO# items. --reset deletes
-that account's HERO# items and nothing else; past practice then counts again on
-the next visit. Reload the site afterwards.
+that account's HERO# items and nothing else, then starts counting from today, as
+if heroes had launched today. Practice already done today counts. Reload the
+site afterwards.
 """
 import argparse
 import os
@@ -19,6 +20,7 @@ from boto3.dynamodb.conditions import Key
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src', 'layer', 'python'))
 import heroes_service  # noqa: E402
+import practice_service  # noqa: E402
 from turn_on_heroes import find_users  # noqa: E402
 
 
@@ -51,10 +53,12 @@ def unopen(table, pk):
                           ExpressionAttributeNames={'#o': 'Opened at'})
 
 
-def reset(table, pk):
+def reset(table, pk, today):
     for item in hero_items(table, pk):
         table.delete_item(Key={'PK': pk, 'SK': item['SK']}, ConditionExpression='begins_with(SK, :h)',
                           ExpressionAttributeValues={':h': heroes_service.PREFIX})
+    # Otherwise every practice day since staging's launch day would count again.
+    table.put_item(Item={'PK': pk, 'SK': heroes_service.PROGRESS_SK, 'Started on': today, 'Past credit': 0})
 
 
 def main():
@@ -78,12 +82,12 @@ def main():
     elif args.unopen:
         unopen(table, pk)
     elif args.reset:
-        reset(table, pk)
+        reset(table, pk, practice_service.local_day(practice_service.pick_zone(None, user.get('Time zone'))).isoformat())
     items = hero_items(table, pk)
     for item in sorted(heroes_of(items), key=lambda i: heroes_service.ORDER.index(i['SK'][len(heroes_service.PREFIX):])):
         print(f"{item['SK'][len(heroes_service.PREFIX):]:<16}{'opened' if item.get('Opened at') else 'in the inbox'}")
-    if not items:
-        print('No heroes yet. Reload the site to start.')
+    if not heroes_of(items):
+        print('No heroes yet.')
 
 
 if __name__ == '__main__':
