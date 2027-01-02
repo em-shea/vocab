@@ -193,6 +193,9 @@ def sync(table, cognito_id, today=None, zone=None):
     done = result['days'] if needed == DAYS_PER_HERO else 0
     return {
         'enabled': True,
+        # When heroes started for this person. The app tells only people who joined
+        # before then that heroes are new.
+        'started_on': start,
         'heroes': heroes,
         'unopened': sum(not h['opened'] for h in heroes),
         'total': len(ORDER),

@@ -175,6 +175,12 @@ def test_getting_started_finished_before_launch_brings_the_first_hero_at_the_nex
     assert names(r) == ['lin-chong'] and r['next']['days'] == 1
 
 
+def test_says_when_heroes_started_even_if_the_launch_day_moves(table, monkeypatch):
+    assert sync(table, USER, day(0))['started_on'] == START.isoformat()
+    monkeypatch.setenv('HEROES_FROM', str(day(20)))
+    assert sync(table, USER, day(40))['started_on'] == START.isoformat()
+
+
 def test_practicing_an_old_word_again_still_brings_the_first_hero(table):
     # Rewrites the item that finished Getting started, so it now looks finished today.
     getting_started(table, -3)
